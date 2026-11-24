@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Connection Test | AURELIA</title>
+  <meta name="theme-color" content="#0B0B0C">
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/supabase.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
+  <script src="js/supabase-config.js" defer></script>
+  <script src="js/supabase-client.js" defer></script>
+  <script src="js/api.js" defer></script>
+  <script src="js/connection-test.js" defer></script>
+  <style>
+    body { background:#0B0B0C; color:#F6F1E7; }
+    .conn-shell { max-width:920px; margin:0 auto; padding:56px 20px 90px; }
+    .conn-head { display:flex; align-items:center; justify-content:space-between; gap:20px; flex-wrap:wrap; margin-bottom:34px; }
+    .conn-eyebrow { color:#C9A24D; font:600 .72rem/1 Inter,Arial,sans-serif; letter-spacing:.22em; text-transform:uppercase; }
+    .conn-title { font-family:"Playfair Display",Georgia,serif; font-size:clamp(2rem,5vw,3.3rem); margin:10px 0 8px; }
+    .conn-sub { color:rgba(246,241,231,.66); max-width:60ch; line-height:1.6; }
+    .conn-card { border:1px solid rgba(201,162,77,.28); border-radius:20px; background:linear-gradient(160deg,#151516,#0E0E0F); padding:8px; box-shadow:0 30px 70px rgba(0,0,0,.4); }
+    .conn-summary { display:flex; align-items:center; justify-content:space-between; gap:14px; padding:18px 22px; border-bottom:1px solid rgba(201,162,77,.2); flex-wrap:wrap; }
+    .conn-summary strong { font-family:"Playfair Display",Georgia,serif; font-size:1.2rem; }
+    .conn-pill { border:1px solid rgba(201,162,77,.4); border-radius:999px; padding:7px 14px; color:#C9A24D; font-size:.8rem; letter-spacing:.04em; }
+    .conn-pill.is-fail { color:#F6F1E7; border-color:rgba(214,92,92,.6); background:rgba(214,92,92,.12); }
+    .conn-list { list-style:none; margin:0; padding:10px 14px 18px; }
+    .conn-item { display:grid; grid-template-columns:34px 1fr; gap:14px; padding:18px 8px; border-bottom:1px solid rgba(246,241,231,.08); }
+    .conn-item:last-child { border-bottom:0; }
+    .conn-mark { width:30px; height:30px; display:grid; place-items:center; border-radius:50%; font-weight:700; font-size:.9rem; }
+    .conn-item.is-ok .conn-mark { color:#0B0B0C; background:#7BC9A1; }
+    .conn-item.is-fail .conn-mark { color:#0B0B0C; background:#E07979; }
+    .conn-label { font-weight:600; }
+    .conn-detail { color:rgba(246,241,231,.62); font-size:.86rem; margin-top:4px; overflow-wrap:anywhere; }
+    .conn-count { display:inline-block; margin-top:8px; padding:4px 9px; border:1px solid rgba(201,162,77,.3); border-radius:999px; color:#C9A24D; font-size:.76rem; }
+    .conn-fix { margin-top:10px; padding:11px 13px; border-left:2px solid #C9A24D; background:rgba(201,162,77,.08); color:#F6F1E7; font-size:.85rem; line-height:1.55; }
+    .conn-actions { padding:0 22px 26px; }
+    .conn-btn { border:1px solid #C9A24D; background:#C9A24D; color:#0B0B0C; border-radius:999px; padding:11px 22px; font:600 .82rem/1 Inter,Arial,sans-serif; cursor:pointer; }
+    .conn-btn:hover { background:#e0bd6b; }
+    .conn-btn:disabled { opacity:.5; cursor:wait; }
+    .conn-note { margin-top:26px; color:rgba(246,241,231,.55); font-size:.85rem; line-height:1.6; }
+    code { color:#C9A24D; font-family:ui-monospace,SFMono-Regular,Consolas,monospace; }
+    .conn-skeleton { height:22px; border-radius:6px; background:linear-gradient(90deg,#1c1c1e,#2a2a2d,#1c1c1e); background-size:200% 100%; animation:connShimmer 1.2s linear infinite; margin:12px 0; }
+    @keyframes connShimmer { to { background-position:-200% 0; } }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="index.html"><span class="brand-mark" aria-hidden="true">A</span><span>AURELIA</span></a>
+      <a class="btn btn-outline btn-sm" href="index.html">Back to site</a>
+    </div>
+  </header>
+
+  <main class="conn-shell" id="main">
+    <div class="conn-head">
+      <div>
+        <p class="conn-eyebrow">System diagnostics</p>
+        <h1 class="conn-title">Supabase connection test</h1>
+        <p class="conn-sub">This page uses the same public URL and anon key as the website. It checks configuration, server health, the three content tables and the Auth service — and explains every failure in plain language.</p>
+      </div>
+    </div>
+
+    <div class="conn-card">
+      <div class="conn-summary">
+        <strong id="connSummary">Running checks…</strong>
+        <span class="conn-pill" id="connPill">Checking</span>
+      </div>
+      <ul class="conn-list" id="checklist" aria-live="polite">
+        <li class="conn-item"><div class="conn-skeleton"></div></li>
+      </ul>
+      <div class="conn-actions">
+        <button class="conn-btn" id="runAgain" type="button">Run test again</button>
+      </div>
+    </div>
+
+    <p class="conn-note" id="protocolNote"></p>
+  </main>
+
+  <script>
+  (function () {
+    "use strict";
+
+    var list = document.getElementById("checklist");
+    var summary = document.getElementById("connSummary");
+    var pill = document.getElementById("connPill");
+    var button = document.getElementById("runAgain");
+    var protocolNote = document.getElementById("protocolNote");
+
+    if (window.location.protocol === "file:") {
+      protocolNote.textContent = "You opened this file with file:///. Browsers block cross-origin requests from file pages. Run `npx serve .` in the aurelia-website folder and open http://localhost:3000/connection-test.html for accurate results.";
+    } else {
+      protocolNote.textContent = "Served over " + window.location.protocol + "//" + window.location.host + ". Results reflect what the website itself sees.";
+    }
+
+    function render(results) {
+      list.textContent = "";
+      results.forEach(function (item) {
+        var li = document.createElement("li");
+        li.className = "conn-item " + (item.status === "ok" ? "is-ok" : "is-fail");
+
+        var mark = document.createElement("div");
+        mark.className = "conn-mark";
+        mark.setAttribute("aria-hidden", "true");
+        mark.textContent = item.status === "ok" ? "✓" : "✕";
+
+        var body = document.createElement("div");
+        var label = document.createElement("div");
+        label.className = "conn-label";
+        label.textContent = item.label;
+
+        var detail = document.createElement("div");
+        detail.className = "conn-detail";
+        detail.textContent = item.detail;
+
+        body.appendChild(label);
+        body.appendChild(detail);
+
+        if (typeof item.count === "number") {
+          var count = document.createElement("span");
+          count.className = "conn-count";
+          count.textContent = item.count + " row" + (item.count === 1 ? "" : "s") + " found";
+          body.appendChild(count);
+        }
+
+        if (item.status === "fail") {
+          var fix = document.createElement("div");
+          fix.className = "conn-fix";
+          fix.textContent = "What to do: " + item.fix;
+          body.appendChild(fix);
+        }
+
+        li.appendChild(mark);
+        li.appendChild(body);
+        list.appendChild(li);
+      });
+
+      var passed = results.filter(function (item) { return item.status === "ok"; }).length;
+      var failed = results.length - passed;
+      summary.textContent = passed + " of " + results.length + " checks passed" + (failed ? " · " + failed + " need attention" : " · all clear");
+      pill.textContent = failed ? "Supabase offline" : "Supabase connected";
+      pill.classList.toggle("is-fail", failed > 0);
+    }
+
+    function run() {
+      if (typeof window.testSupabaseConnection !== "function") {
+        render([{ label: "Diagnostic script", status: "fail", detail: "js/connection-test.js did not load", fix: "Check the script tags at the bottom of connection-test.html and reload." }]);
+        return;
+      }
+      button.disabled = true;
+      button.textContent = "Running…";
+      window.testSupabaseConnection().then(render).catch(function (error) {
+        render([{ label: "Diagnostic script", status: "fail", detail: error.message, fix: "Reload the page and check the browser console." }]);
+      }).then(function () {
+        button.disabled = false;
+        button.textContent = "Run test again";
+      });
+    }
+
+    button.addEventListener("click", run);
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", run, { once: true });
+    else run();
+  })();
+  </script>
+</body>
+</html>

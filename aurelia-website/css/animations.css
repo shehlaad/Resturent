@@ -1,0 +1,207 @@
+/* ==========================================================================
+   AURELIA — ANIMATIONS
+   All keyframes, scroll-reveal states and motion utilities.
+   Loaded after style.css. Reduced-motion users get static, fully visible content.
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   Keyframes
+   -------------------------------------------------------------------------- */
+@keyframes loaderExit {
+  to { opacity: 0; visibility: hidden; }
+}
+@keyframes loaderSweep {
+  from { transform: translateX(-100%); }
+  to   { transform: translateX(300%); }
+}
+@keyframes hintPulse {
+  0%, 100% { transform: scaleX(.45); opacity: .5; }
+  50%      { transform: scaleX(1); opacity: 1; }
+}
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+@keyframes fadeInUp {
+  from { opacity: 0; transform: translateY(28px); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes fadeInDown {
+  from { opacity: 0; transform: translateY(-24px); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes slideInLeft {
+  from { opacity: 0; transform: translateX(-36px); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes slideInRight {
+  from { opacity: 0; transform: translateX(36px); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes zoomIn {
+  from { opacity: 0; transform: scale(.92); }
+  to   { opacity: 1; transform: scale(1); }
+}
+@keyframes modalIn {
+  from { opacity: 0; transform: translateY(18px) scale(.96); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes badgeBounce {
+  0%   { transform: scale(1); }
+  40%  { transform: scale(1.55); }
+  70%  { transform: scale(.85); }
+  100% { transform: scale(1); }
+}
+@keyframes flyToCart {
+  0%   { opacity: 1; transform: translate(0, 0) scale(1); border-radius: 12px; }
+  75%  { opacity: .9; }
+  100% { opacity: 0; transform: translate(var(--fly-x), var(--fly-y)) scale(.12); border-radius: 50%; }
+}
+@keyframes shimmer {
+  from { background-position: 200% 0; }
+  to   { background-position: -200% 0; }
+}
+@keyframes pulseGlow {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(201, 162, 77, .4); }
+  50%      { box-shadow: 0 0 0 12px rgba(201, 162, 77, 0); }
+}
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+@keyframes checkDraw {
+  from { stroke-dashoffset: 90; }
+  to   { stroke-dashoffset: 0; }
+}
+@keyframes checkPop {
+  0%   { transform: scale(.4); opacity: 0; }
+  60%  { transform: scale(1.12); opacity: 1; }
+  100% { transform: scale(1); }
+}
+@keyframes progressFill {
+  from { width: 0; }
+}
+@keyframes floatY {
+  0%, 100% { transform: translateY(0); }
+  50%      { transform: translateY(-10px); }
+}
+@keyframes countFlash {
+  0% { color: var(--gold-light-text); }
+  100% { color: var(--gold-text); }
+}
+
+/* --------------------------------------------------------------------------
+   Loader
+   -------------------------------------------------------------------------- */
+.loader-line::after { animation: loaderSweep 1s ease-in-out infinite; }
+.loader.is-hidden {
+  pointer-events: none; /* stop the fading overlay swallowing clicks */
+  animation: loaderExit .5s ease forwards;
+}
+/* Remove loader text from the accessibility tree the moment exit starts, so a
+   mid-fade colour blend is never measured as body copy by automated audits. */
+.loader.is-hidden .loader-mark,
+.loader.is-hidden .loader-text,
+.loader.is-hidden .loader-line { visibility: hidden; }
+
+/* --------------------------------------------------------------------------
+   Hero motion
+   -------------------------------------------------------------------------- */
+.scroll-hint-line { animation: hintPulse 2.4s ease-in-out infinite; }
+
+/* --------------------------------------------------------------------------
+   Scroll reveal — JavaScript adds .is-visible
+   -------------------------------------------------------------------------- */
+.reveal { opacity: 0; transform: translateY(28px); transition: opacity .75s var(--ease-out), transform .75s var(--ease-out); }
+.reveal.is-visible { opacity: 1; transform: none; }
+.reveal-left { opacity: 0; transform: translateX(-36px); transition: opacity .75s var(--ease-out), transform .75s var(--ease-out); }
+.reveal-left.is-visible { opacity: 1; transform: none; }
+.reveal-right { opacity: 0; transform: translateX(36px); transition: opacity .75s var(--ease-out), transform .75s var(--ease-out); }
+.reveal-right.is-visible { opacity: 1; transform: none; }
+.reveal-zoom { opacity: 0; transform: scale(.94); transition: opacity .75s var(--ease-out), transform .75s var(--ease-out); }
+.reveal-zoom.is-visible { opacity: 1; transform: scale(1); }
+
+/* Keep the horizontal reveal offset inside the 20px mobile container gutter so
+   off-screen sections cannot create sideways scroll on small phones. */
+@media (max-width: 767px) {
+  .reveal-left { transform: translateX(-16px); }
+  .reveal-right { transform: translateX(16px); }
+}
+
+/* Stagger children with --delay set inline or by nth-child */
+.stagger > * { opacity: 0; transform: translateY(24px); transition: opacity .65s var(--ease-out), transform .65s var(--ease-out); transition-delay: var(--delay, 0ms); }
+.stagger.is-visible > * { opacity: 1; transform: none; }
+.stagger > *:nth-child(1) { --delay: 0ms; }
+.stagger > *:nth-child(2) { --delay: 70ms; }
+.stagger > *:nth-child(3) { --delay: 140ms; }
+.stagger > *:nth-child(4) { --delay: 210ms; }
+.stagger > *:nth-child(5) { --delay: 280ms; }
+.stagger > *:nth-child(6) { --delay: 350ms; }
+
+/* --------------------------------------------------------------------------
+   Entrance utilities
+   -------------------------------------------------------------------------- */
+.animate-fade { animation: fadeIn .6s var(--ease-out) both; }
+.animate-up { animation: fadeInUp .7s var(--ease-out) both; }
+.animate-down { animation: fadeInDown .7s var(--ease-out) both; }
+.animate-left { animation: slideInLeft .7s var(--ease-out) both; }
+.animate-right { animation: slideInRight .7s var(--ease-out) both; }
+.animate-zoom { animation: zoomIn .6s var(--ease-out) both; }
+.animate-float { animation: floatY 5s ease-in-out infinite; }
+.animate-spin { animation: spin 1s linear infinite; }
+.delay-1 { animation-delay: .1s; }
+.delay-2 { animation-delay: .2s; }
+.delay-3 { animation-delay: .3s; }
+.delay-4 { animation-delay: .4s; }
+
+/* --------------------------------------------------------------------------
+   Feedback motion
+   -------------------------------------------------------------------------- */
+.cart-badge.bounce { animation: badgeBounce .55s var(--ease-out); }
+.fly-image {
+  position: fixed;
+  z-index: 2800;
+  width: 72px; height: 72px;
+  object-fit: cover;
+  border: 2px solid var(--gold);
+  border-radius: 12px;
+  pointer-events: none;
+  animation: flyToCart .8s var(--ease-out) forwards;
+}
+.btn-glow { animation: pulseGlow 1.8s ease-in-out infinite; }
+.skeleton { animation: shimmer 1.6s linear infinite; }
+.number.counting { animation: countFlash .6s ease; }
+.progress-fill { animation: progressFill var(--duration, 900ms) var(--ease-out) forwards; }
+
+/* Modal */
+.modal.is-open .modal-dialog { animation: modalIn .35s var(--ease-out) both; }
+.modal.is-open .modal-backdrop { animation: fadeIn .25s ease both; }
+
+/* Success checkmark */
+.success-check { width: 110px; height: 110px; margin: 0 auto; border: 2px solid var(--gold); border-radius: 50%; display: grid; place-items: center; animation: checkPop .6s var(--ease-out) both; }
+.success-check svg { width: 60px; height: 60px; }
+.success-check circle, .success-check path { fill: none; stroke: var(--gold); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+.success-check path { stroke-dasharray: 90; animation: checkDraw .7s .3s var(--ease-out) both; }
+
+/* --------------------------------------------------------------------------
+   Card tilt (used with js/main.js data-tilt)
+   -------------------------------------------------------------------------- */
+[data-tilt] { transform-style: preserve-3d; transition: transform var(--t-mid) var(--ease-out); }
+[data-tilt]:hover { transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateY(-6px); }
+
+/* --------------------------------------------------------------------------
+   Reduced motion — everything static and visible
+   -------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .reveal, .reveal-left, .reveal-right, .reveal-zoom,
+  .stagger, .stagger > * { opacity: 1 !important; transform: none !important; }
+  .loader, .cursor { display: none !important; }
+  .hero-media:hover .hero-image { transform: none !important; }
+  .fly-image { display: none !important; }
+}

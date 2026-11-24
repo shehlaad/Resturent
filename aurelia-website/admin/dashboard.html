@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dashboard | AURELIA Admin</title>
+  <meta name="description" content="AURELIA admin dashboard with live Supabase connection status.">
+  <meta name="theme-color" content="#0B0B0C">
+  <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../css/style.css">
+  <link rel="stylesheet" href="../css/admin.css">
+  <link rel="stylesheet" href="../css/supabase.css">
+  <script>window.AURELIA_SUPABASE_VENDOR_PATH = "../vendor/supabase-js.js";</script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
+  <script src="../js/supabase-config.js" defer></script>
+  <script src="../js/supabase-client.js" defer></script>
+  <script src="../js/api.js" defer></script>
+  <script src="../js/connection-test.js" defer></script>
+  <script src="status-badge.js" defer></script>
+</head>
+<body class="admin-body">
+  <div class="admin-layout">
+    <aside class="admin-sidebar">
+      <div class="admin-sidebar-inner">
+        <a class="brand" href="../index.html"><span class="brand-mark" aria-hidden="true">A</span><span>AURELIA</span></a>
+        <button class="admin-sidebar-toggle" type="button" aria-label="Toggle navigation" aria-expanded="false">☰</button>
+      </div>
+      <nav class="admin-nav" aria-label="Admin navigation">
+        <ul>
+          <li><a class="is-active" href="dashboard.html" aria-current="page">Overview</a></li>
+          <li><a href="../menu.html">Menu (public)</a></li>
+          <li><a href="../connection-test.html">Connection test</a></li>
+          <li><a href="../index.html">Back to website</a></li>
+        </ul>
+      </nav>
+    </aside>
+
+    <main class="admin-main">
+      <header class="admin-topbar">
+        <h1>Overview</h1>
+        <div class="admin-topbar-actions">
+          <span class="supabase-status-badge is-checking" id="supabase-status-badge" data-supabase-badge title="Checking Supabase…">Checking Supabase…</span>
+          <div class="admin-user" aria-label="Administrator">
+            <span class="admin-avatar" aria-hidden="true">A</span>
+            <span>Administrator</span>
+          </div>
+        </div>
+      </header>
+
+      <div class="admin-content">
+        <section class="admin-panel" aria-labelledby="statusHeading">
+          <div class="admin-panel-head">
+            <h2 id="statusHeading">System status</h2>
+            <a class="btn btn-outline btn-sm" href="../connection-test.html">Open full connection test</a>
+          </div>
+          <p class="admin-stat-label" id="statusSummary">Checking Supabase configuration and content tables…</p>
+          <ul class="conn-list" id="statusChecks" style="list-style:none;margin:18px 0 0;padding:0">
+            <li class="admin-stat-label">Running checks…</li>
+          </ul>
+        </section>
+
+        <section class="admin-stat-grid" aria-label="Content counts">
+          <article class="admin-stat">
+            <span class="admin-stat-label">Categories</span>
+            <span class="admin-stat-value" id="countCategories">—</span>
+            <span class="admin-stat-delta" id="sourceCategories">Loading…</span>
+          </article>
+          <article class="admin-stat">
+            <span class="admin-stat-label">Menu items</span>
+            <span class="admin-stat-value" id="countMenuItems">—</span>
+            <span class="admin-stat-delta" id="sourceMenuItems">Loading…</span>
+          </article>
+          <article class="admin-stat">
+            <span class="admin-stat-label">Site settings</span>
+            <span class="admin-stat-value" id="countSiteSettings">—</span>
+            <span class="admin-stat-delta" id="sourceSiteSettings">Loading…</span>
+          </article>
+          <article class="admin-stat">
+            <span class="admin-stat-label">Connection</span>
+            <span class="admin-stat-value" id="countChecks">—</span>
+            <span class="admin-stat-delta" id="sourceChecks">Configuration + tables + Auth</span>
+          </article>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script>
+  (function () {
+    "use strict";
+
+    var summary = document.getElementById("statusSummary");
+    var checks = document.getElementById("statusChecks");
+
+    function renderChecks(results) {
+      checks.textContent = "";
+      results.forEach(function (item) {
+        var li = document.createElement("li");
+        li.style.cssText = "display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-bottom:1px solid rgba(246,241,231,.08)";
+        var mark = document.createElement("span");
+        mark.setAttribute("aria-hidden", "true");
+        mark.textContent = item.status === "ok" ? "✓" : "✕";
+        mark.style.color = item.status === "ok" ? "#6FB07A" : "#E2745D";
+        mark.style.fontWeight = "700";
+        var body = document.createElement("span");
+        body.style.cssText = "font-size:.86rem;line-height:1.5";
+        body.textContent = item.label + " — " + item.detail + (typeof item.count === "number" ? " (" + item.count + " rows)" : "");
+        li.appendChild(mark);
+        li.appendChild(body);
+        checks.appendChild(li);
+      });
+      var passed = results.filter(function (item) { return item.status === "ok"; }).length;
+      document.getElementById("countChecks").textContent = passed + "/" + results.length;
+    }
+
+    function loadCounts() {
+      if (typeof window.getCategories !== "function") {
+        summary.textContent = "API scripts did not load. Check the script tags in admin/dashboard.html.";
+        return;
+      }
+      Promise.all([window.getCategories(), window.getMenuItems(), window.getSiteSettings()])
+        .then(function (all) {
+          var ids = ["Categories", "MenuItems", "SiteSettings"];
+          all.forEach(function (out, index) {
+            document.getElementById("count" + ids[index]).textContent = String((out.data || []).length);
+            var source = document.getElementById("source" + ids[index]);
+            var live = out.source === "supabase";
+            source.textContent = live ? "Live Supabase data" : "Local cached data — Supabase unavailable";
+            source.className = "admin-stat-delta" + (live ? "" : " down");
+          });
+        })
+        .catch(function (error) {
+          summary.textContent = "Could not load content counts: " + error.message;
+        });
+    }
+
+    function run() {
+      if (typeof window.testSupabaseConnection !== "function") {
+        summary.textContent = "Connection test script did not load.";
+        return;
+      }
+      window.testSupabaseConnection().then(function (results) {
+        renderChecks(results);
+        var failed = results.filter(function (item) { return item.status !== "ok"; });
+        summary.textContent = failed.length
+          ? failed.length + " check(s) need attention. Click a red item in the full connection test for the exact fix."
+          : "All checks passed. Supabase is connected and public content is readable.";
+      }).catch(function (error) {
+        summary.textContent = "Connection test failed: " + error.message;
+      });
+      loadCounts();
+    }
+
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", run, { once: true });
+    else run();
+
+    var toggle = document.querySelector(".admin-sidebar-toggle");
+    if (toggle) {
+      toggle.addEventListener("click", function () {
+        var nav = document.querySelector(".admin-nav");
+        var open = nav.classList.toggle("is-open");
+        toggle.setAttribute("aria-expanded", String(open));
+      });
+    }
+  })();
+  </script>
+</body>
+</html>

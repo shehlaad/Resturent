@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Our Story | AURELIA</title>
+  <meta name="description" content="Meet AURELIA: an original neighbourhood kitchen built around slow fire, honest ingredients and the belief that food tastes better when nobody is in a hurry.">
+  <meta name="theme-color" content="#0B0B0C">
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Our Story | AURELIA">
+  <meta property="og:description" content="Ten years, one grill and a belief that food tastes better when nobody is in a hurry.">
+  <meta property="og:image" content="assets/images/table-setting.webp">
+  <meta property="og:url" content="about.html">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/animations.css">
+  <link rel="preload" as="image" href="assets/images/page-about.webp" fetchpriority="high">
+  <script src="js/config.js" defer></script>
+  <script src="js/contact-details.js" defer></script>
+  <script src="js/main.js" defer></script>
+  <script src="js/menu-data.js" defer></script>
+  <script src="js/cart.js" defer></script>
+  <style>
+    body { animation: fadeIn .5s ease both; }
+    .milestone { padding: 24px 0 24px 28px; border-left: 1px solid var(--border); position: relative; }
+    .milestone::before { content:""; position:absolute; left:-5px; top:30px; width:9px; height:9px; border-radius:50%; background:var(--gold); }
+    .milestone-year { font-family:var(--font-display); font-size:1.6rem; color:var(--gold-text); line-height:1; }
+    .milestone h3 { margin:8px 0 6px; font-size:1.12rem; }
+    .milestone p { font-size:.9rem; color:var(--text-muted); max-width:56ch; }
+    .team-card .media { aspect-ratio: 4 / 5; height: auto; }
+    .team-role { display:block; margin-top:4px; font-size:.8rem; color:var(--gold-text); letter-spacing:.04em; }
+    .award { display:flex; gap:14px; align-items:flex-start; padding:20px 0; border-bottom:1px solid var(--border-soft); }
+    .award:last-child { border-bottom:0; }
+    .award-icon { display:grid; place-items:center; flex:none; width:42px; height:42px; border:1px solid var(--border); border-radius:50%; color:var(--gold); }
+    .award strong { display:block; font-family:var(--font-display); font-size:1.05rem; }
+    .award span { font-size:.82rem; color:var(--text-muted); }
+  </style>
+</head>
+<body>
+
+<div class="loader" id="loader" role="status" aria-label="Loading Aurelia">
+  <div class="loader-mark">A</div><div class="loader-line" aria-hidden="true"></div><p class="loader-text">AURELIA</p>
+</div>
+
+<a class="skip-link" href="#main">Skip to content</a>
+
+<header class="site-header" id="siteHeader">
+  <div class="container header-inner">
+    <a href="index.html" class="brand"><span class="brand-mark" aria-hidden="true">A</span><span>AURELIA</span></a>
+    <div class="header-actions">
+      <button class="theme-toggle" id="themeToggle" type="button" aria-label="Switch to light theme" aria-pressed="false">
+        <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>
+        <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+      </button>
+      <a class="btn btn-outline btn-sm cart-link" href="cart.html" id="cartBadge" data-cart-target aria-label="Open shopping bag"><span aria-hidden="true">Bag</span><span class="cart-badge" data-cart-count hidden>0</span></a>
+      <a class="btn btn-gold btn-order" href="menu.html">Order now</a>
+      <button class="nav-toggle" id="navToggle" type="button" aria-label="Open navigation menu" aria-controls="primary-navigation" aria-expanded="false"><span></span><span></span><span></span></button>
+    </div>
+    <nav class="primary-nav" id="primary-navigation" aria-label="Primary navigation">
+      <ul>
+        <li><a href="index.html">Home</a></li><li><a href="about.html">About</a></li>
+        <li><a href="our-food.html">Our Food</a></li><li><a href="quality-sourcing.html">Sourcing</a></li>
+        <li><a href="menu.html">Menu</a></li><li><a href="reservation.html">Reserve</a></li>
+        <li><a href="gallery.html">Gallery</a></li><li><a href="contact.html">Contact</a></li>
+      </ul>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+
+  <section class="page-hero" aria-labelledby="about-title">
+    <img class="page-hero-image" src="assets/images/page-about.webp" alt="" width="1800" height="1012" fetchpriority="high" decoding="async">
+    <div class="container">
+      <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="index.html">Home</a><span aria-hidden="true">/</span><span aria-current="page">About</span></nav>
+      <p class="eyebrow eyebrow-light">Our story</p>
+      <h1 id="about-title">Ten years at the table</h1>
+      <p>We started with nine seats, one grill and a stubborn belief that hospitality is the most important ingredient in any kitchen. Here is how we got here.</p>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="story-heading">
+    <div class="container story-grid">
+      <div class="story-visual reveal-left">
+        <img src="assets/images/story-kitchen.webp" width="1200" height="900" alt="The first AURELIA kitchen with its original charcoal grill" loading="eager" decoding="async">
+        <div class="story-frame" aria-hidden="true"></div>
+      </div>
+      <div class="story-text reveal-right">
+        <span class="eyebrow">The beginning</span>
+        <h2 id="story-heading">A room above a bookshop</h2>
+        <p>In 2016, Chef Meera Kapoor signed a lease on a dusty first-floor room in Mumbai's Old Town District. The previous tenant had left behind a charcoal grill and a stack of handwritten recipes. She kept both.</p>
+        <p>The first menu had eleven dishes. Everything was cooked to order, nothing was frozen and the dining room seated nine. Word travelled slowly, then all at once. Within a year, there was a queue on the stairs.</p>
+        <p>We moved to Marlow Lane in 2019, but the room still has the same smell — smoke, butter and warm bread — and the same rule: if we would not serve it to our own family, it does not leave the pass.</p>
+        <a class="text-link mt-md" href="our-food.html">See how we cook →</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="section section-alt" aria-labelledby="timeline-heading">
+    <div class="container">
+      <div class="section-head reveal"><span class="eyebrow">Milestones</span><h2 id="timeline-heading">The road so far</h2></div>
+      <div class="reveal">
+        <div class="milestone"><span class="milestone-year">2016</span><h3>Nine seats and a charcoal grill</h3><p>AURELIA opens above the Marlow Bookshop with an eleven-dish menu and a dining room that fits nine people.</p></div>
+        <div class="milestone"><span class="milestone-year">2018</span><h3>First grower partnerships</h3><p>We begin working directly with four family farms outside the city, cutting our supply chain from weeks to days.</p></div>
+        <div class="milestone"><span class="milestone-year">2019</span><h3>A bigger room on Marlow Lane</h3><p>We move to our current home: 64 seats, an open kitchen and a wood-fired oven built by hand.</p></div>
+        <div class="milestone"><span class="milestone-year">2021</span><h3>Kitchen opened to guests</h3><p>Our first tasting evenings invite guests to sit at the pass and eat exactly what the team is eating.</p></div>
+        <div class="milestone"><span class="milestone-year">2023</span><h3>Halal certification &amp; zero waste</h3><p>We certify our entire supply chain and divert 92% of kitchen waste through composting and donation.</p></div>
+        <div class="milestone"><span class="milestone-year">2026</span><h3>86,000 meals and counting</h3><p>Today we serve ten years' worth of weekday lunches, Sunday family meals and quiet celebrations.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="mission-heading">
+    <div class="container">
+      <div class="section-head reveal"><span class="eyebrow">What we believe</span><h2 id="mission-heading">Mission &amp; values</h2><p class="section-intro">Four simple rules that decide what we cook, who we buy from and how we treat the people who walk through the door.</p></div>
+      <div class="feature-grid stagger">
+        <article class="feature-card" data-tilt>
+          <div class="feature-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22V10M12 10C12 6 9 3 5 3c0 4 3 7 7 7ZM12 14c0-3 2.5-5.5 6-5.5 0 3.5-2.5 5.5-6 5.5Z"/></svg></div>
+          <h3>Source with intention</h3><p>We buy from growers and makers we can visit. If we cannot trace it, we do not cook with it.</p>
+        </article>
+        <article class="feature-card" data-tilt>
+          <div class="feature-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18"/><circle cx="12" cy="12" r="9"/></svg></div>
+          <h3>Make it by hand</h3><p>Bread, sauces, marinades and desserts are made in-house each morning. No shortcuts, no jars.</p>
+        </article>
+        <article class="feature-card" data-tilt>
+          <div class="feature-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/></svg></div>
+          <h3>Hospitality first</h3><p>A name remembered, a dietary need anticipated, a table ready before you ask. That is the job.</p>
+        </article>
+        <article class="feature-card" data-tilt>
+          <div class="feature-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 4 6v6c0 5 3.4 9.4 8 10 4.6-.6 8-5 8-10V6l-8-4Z"/><path d="m9 12 2 2 4-4"/></svg></div>
+          <h3>Leave it better</h3><p>Compost, donation and reusable packaging are built into our costing, not added as an afterthought.</p>
+        </article>
+        <article class="feature-card" data-tilt>
+          <div class="feature-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"/><path d="M21 7v5h-5"/></svg></div>
+          <h3>Keep getting better</h3><p>Every dish is reviewed, every guest note is read and every recipe can be improved. We stay curious.</p>
+        </article>
+        <article class="feature-card" data-tilt>
+          <div class="feature-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div>
+          <h3>Respect the time</h3><p>We cook at the pace the food needs, and we never rush a guest through a meal they came to enjoy.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="section section-alt" aria-labelledby="team-heading">
+    <div class="container">
+      <div class="section-head reveal"><span class="eyebrow">The people</span><h2 id="team-heading">Behind every plate</h2><p class="section-intro">A small team that has mostly been together since the bookshop days.</p></div>
+      <div class="grid grid-3 stagger">
+        <article class="card team-card" style="--focus: 50% 30%">
+          <div class="media"><img src="chef%20image/Meera%20Kapoor.webp" width="736" height="981" alt="Meera Kapoor, Executive Chef and Founder" loading="lazy" decoding="async"></div>
+          <div class="card-body"><h3 class="card-title">Meera Kapoor</h3><span class="team-role">Executive Chef &amp; Founder</span><p class="card-text">Trained in four kitchens before opening her own. Still writes every menu by hand.</p></div>
+        </article>
+        <article class="card team-card" style="--focus: 50% 10%">
+          <div class="media"><img src="chef%20image/Arjun%20Rao.webp" width="600" height="900" alt="Arjun Rao, Head of Sourcing" loading="lazy" decoding="async"></div>
+          <div class="card-body"><h3 class="card-title">Arjun Rao</h3><span class="team-role">Head of Sourcing</span><p class="card-text">Visits every farm personally. Knows the names of the cows that gave our milk.</p></div>
+        </article>
+        <article class="card team-card" style="--focus: 50% 8%">
+          <div class="media"><img src="chef%20image/Priya%20Nair.webp" width="720" height="960" alt="Priya Nair, Guest Experience Lead" loading="lazy" decoding="async"></div>
+          <div class="card-body"><h3 class="card-title">Priya Nair</h3><span class="team-role">Guest Experience Lead</span><p class="card-text">Remembers the regulars' orders and the first time you came in. The heart of the room.</p></div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="awards-heading">
+    <div class="container grid grid-2-md" style="align-items:start">
+      <div class="reveal-left">
+        <span class="eyebrow">Recognition</span>
+        <h2 id="awards-heading">Awards &amp; milestones</h2>
+        <p class="body-copy mt-sm">We do not cook for trophies, but it is nice to be noticed by people who care about the same things we do.</p>
+      </div>
+      <div class="reveal-right">
+        <div class="award"><span class="award-icon" aria-hidden="true">★</span><div><strong>City Dining Guide · Best Neighbourhood Kitchen</strong><span>2025, 2024 and 2022</span></div></div>
+        <div class="award"><span class="award-icon" aria-hidden="true">★</span><div><strong>Responsible Hospitality Award</strong><span>Regional Restaurant Association, 2024</span></div></div>
+        <div class="award"><span class="award-icon" aria-hidden="true">★</span><div><strong>Guest Choice · Top 10 Tables</strong><span>Dining Review Annual, 2023</span></div></div>
+        <div class="award"><span class="award-icon" aria-hidden="true">★</span><div><strong>Halal Supply Chain Certification</strong><span>Certified 2023, renewed 2026</span></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="offer" aria-labelledby="about-cta-title">
+    <div class="container offer-inner reveal">
+      <div><p class="eyebrow eyebrow-dark">Come see us</p><h2 id="about-cta-title">The table is set</h2><p>Read the story, then taste it. Book a table or order your favourites to go.</p></div>
+      <div class="flex flex-wrap gap-sm">
+        <a class="btn btn-dark btn-lg" href="reservation.html">Reserve a table</a>
+        <a class="btn btn-outline btn-lg" style="border-color:#1A1306;color:#1A1306" href="menu.html">Order now</a>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="site-footer">
+  <div class="container">
+    <div class="footer-grid">
+      <div class="footer-brand">
+        <a href="index.html" class="brand"><span class="brand-mark" aria-hidden="true">A</span><span>AURELIA</span></a>
+        <p>An original neighbourhood kitchen celebrating slow fire, honest ingredients and the quiet joy of a meal shared.</p>
+        <div class="socials"><a href="community.html">Community</a><a href="gallery.html">Gallery</a><a href="blog.html">Journal</a></div>
+      </div>
+      <div class="footer-col"><h3>Explore</h3><ul><li><a href="about.html">Our story</a></li><li><a href="our-food.html">Our food</a></li><li><a href="quality-sourcing.html">Sourcing</a></li><li><a href="menu.html">Menu</a></li><li><a href="offers.html">Offers</a></li></ul></div>
+      <div class="footer-col"><h3>Visit</h3><ul><li><a href="reservation.html">Book a table</a></li><li><a href="contact.html">Find us</a></li><li><a href="faq.html">FAQ</a></li><li><a href="my-orders.html">My orders</a></li><li><a href="careers.html">Careers</a></li></ul></div>
+      <div class="footer-col"><h3>Contact</h3><address><span data-contact="address">old haji camp</span><br><br><a data-contact-link="phone" href="tel:+923329226843"><span data-contact="phone">+92 332 9226843</span></a><br><a data-contact-link="email" href="mailto:shehlaahmadxai18@gmail.com"><span data-contact="email">shehlaahmadxai18@gmail.com</span></a></address></div>
+    </div>
+    <div class="footer-bottom"><span>© <span id="year">2026</span> AURELIA. All rights reserved.</span><span><a href="privacy-policy.html">Privacy</a> · <a href="terms.html">Terms</a> · <a href="404.html">Sitemap</a></span></div>
+  </div>
+</footer>
+
+<button class="back-to-top" id="backToTop" type="button" aria-label="Back to top">↑</button>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="cursor" id="cursor" aria-hidden="true"></div>
+
+<div class="modal" id="lightboxModal" role="dialog" aria-modal="true" aria-label="Image viewer" aria-hidden="true">
+  <div class="modal-backdrop" data-modal-close></div>
+  <div class="modal-dialog lightbox-dialog">
+    <button class="lightbox-nav" type="button" data-lightbox-prev aria-label="Previous image">‹</button>
+    <button class="lightbox-nav" type="button" data-lightbox-next aria-label="Next image">›</button>
+    <div class="lightbox-body"><img src="" alt="" width="1200" height="900" loading="lazy" decoding="async" data-lightbox-image><p class="lightbox-caption" data-lightbox-caption></p></div>
+    <div class="modal-footer" style="justify-content:center"><button class="btn btn-outline btn-sm" type="button" data-modal-close>Close</button></div>
+  </div>
+</div>
+
+</body>
+</html>

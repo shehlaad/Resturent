@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>My Orders | AURELIA</title>
+  <meta name="description" content="View your AURELIA order history, check statuses and reorder your favourites in one tap.">
+  <meta name="theme-color" content="#0B0B0C">
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="My Orders | AURELIA">
+  <meta property="og:description" content="Every order you have placed, all in one place.">
+  <meta property="og:image" content="assets/images/photo-1546069901-ba9599a7e63c.webp">
+  <meta property="og:url" content="my-orders.html">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/animations.css">
+  <link rel="preload" as="image" href="assets/images/hero-home.webp" fetchpriority="high">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
+  <script src="js/supabase-config.js" defer></script>
+  <script src="js/supabase-client.js" defer></script>
+  <script src="js/api.js" defer></script>
+  <script src="js/config.js" defer></script>
+  <script src="js/contact-details.js" defer></script>
+  <script src="js/main.js" defer></script>
+  <script src="js/menu-data.js" defer></script>
+  <script src="js/cart.js" defer></script>
+  <style>
+    body { animation: fadeIn .5s ease both; }
+    .order-card { padding:24px; border:1px solid var(--border); border-radius:var(--radius); background:var(--surface); }
+    .order-head { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; padding-bottom:14px; border-bottom:1px solid var(--border-soft); }
+    .order-id { font-family:var(--font-display); font-size:1.25rem; color:var(--gold); }
+    .order-line { display:flex; justify-content:space-between; gap:12px; padding:5px 0; font-size:.88rem; color:var(--text-muted); }
+    .order-thumbs { display:flex; gap:8px; margin:14px 0; }
+    .order-thumbs img { width:56px; height:56px; object-fit:cover; border-radius:var(--radius-sm); border:1px solid var(--border); }
+  </style>
+</head>
+<body>
+
+<div class="loader" id="loader" role="status" aria-label="Loading Aurelia"><div class="loader-mark">A</div><div class="loader-line" aria-hidden="true"></div><p class="loader-text">AURELIA</p></div>
+<a class="skip-link" href="#main">Skip to content</a>
+
+<header class="site-header" id="siteHeader">
+  <div class="container header-inner">
+    <a href="index.html" class="brand"><span class="brand-mark" aria-hidden="true">A</span><span>AURELIA</span></a>
+    <div class="header-actions">
+      <button class="theme-toggle" id="themeToggle" type="button" aria-label="Switch to light theme" aria-pressed="false"><svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg><svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
+      <a class="btn btn-outline btn-sm cart-link" href="cart.html" id="cartBadge" data-cart-target aria-label="Open shopping bag"><span aria-hidden="true">Bag</span><span class="cart-badge" data-cart-count hidden>0</span></a>
+      <a class="btn btn-gold btn-order" href="menu.html">Order now</a>
+      <button class="nav-toggle" id="navToggle" type="button" aria-label="Open navigation menu" aria-controls="primary-navigation" aria-expanded="false"><span></span><span></span><span></span></button>
+    </div>
+    <nav class="primary-nav" id="primary-navigation" aria-label="Primary navigation"><ul>
+      <li><a href="index.html">Home</a></li><li><a href="about.html">About</a></li><li><a href="our-food.html">Our Food</a></li><li><a href="quality-sourcing.html">Sourcing</a></li><li><a href="menu.html">Menu</a></li><li><a href="reservation.html">Reserve</a></li><li><a href="gallery.html">Gallery</a></li><li><a href="contact.html">Contact</a></li>
+    </ul></nav>
+  </div>
+</header>
+
+<main id="main">
+  <section class="page-hero" aria-labelledby="orders-title">
+    <img class="page-hero-image" src="assets/images/hero-home.webp" alt="" width="1800" height="1012" fetchpriority="high" decoding="async">
+    <div class="container">
+      <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="index.html">Home</a><span aria-hidden="true">/</span><span aria-current="page">My orders</span></nav>
+      <p class="eyebrow eyebrow-light">Your history</p>
+      <h1 id="orders-title">My orders</h1>
+      <p>Everything you have ordered from AURELIA, newest first. Reorder a favourite with a single tap.</p>
+    </div>
+  </section>
+
+  <section class="section" aria-label="Order history">
+    <div class="container">
+      <div class="grid grid-2" id="ordersGrid"></div>
+      <div class="empty-state text-center" id="ordersEmpty" hidden>
+        <div class="empty-icon" aria-hidden="true">◇</div>
+        <h2>No orders yet</h2>
+        <p class="body-copy">Place your first order and it will show up right here — ready to reorder whenever you like.</p>
+        <a class="btn btn-gold btn-lg mt-md" href="menu.html">Browse the menu</a>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="site-footer">
+  <div class="container">
+    <div class="footer-grid">
+      <div class="footer-brand"><a href="index.html" class="brand"><span class="brand-mark" aria-hidden="true">A</span><span>AURELIA</span></a><p>An original neighbourhood kitchen celebrating slow fire, honest ingredients and the quiet joy of a meal shared.</p><div class="socials"><a href="community.html">Community</a><a href="gallery.html">Gallery</a><a href="blog.html">Journal</a></div></div>
+      <div class="footer-col"><h3>Explore</h3><ul><li><a href="about.html">Our story</a></li><li><a href="our-food.html">Our food</a></li><li><a href="quality-sourcing.html">Sourcing</a></li><li><a href="menu.html">Menu</a></li><li><a href="offers.html">Offers</a></li></ul></div>
+      <div class="footer-col"><h3>Visit</h3><ul><li><a href="reservation.html">Book a table</a></li><li><a href="contact.html">Find us</a></li><li><a href="faq.html">FAQ</a></li><li><a href="my-orders.html">My orders</a></li><li><a href="careers.html">Careers</a></li></ul></div>
+      <div class="footer-col"><h3>Contact</h3><address><span data-contact="address">old haji camp</span><br><br><a data-contact-link="phone" href="tel:+923329226843"><span data-contact="phone">+92 332 9226843</span></a><br><a data-contact-link="email" href="mailto:shehlaahmadxai18@gmail.com"><span data-contact="email">shehlaahmadxai18@gmail.com</span></a></address></div>
+    </div>
+    <div class="footer-bottom"><span>© <span id="year">2026</span> AURELIA. All rights reserved.</span><span><a href="privacy-policy.html">Privacy</a> · <a href="terms.html">Terms</a> · <a href="404.html">Sitemap</a></span></div>
+  </div>
+</footer>
+
+<button class="back-to-top" id="backToTop" type="button" aria-label="Back to top">↑</button>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="cursor" id="cursor" aria-hidden="true"></div>
+
+<script>
+  (function () {
+    "use strict";
+    document.addEventListener("DOMContentLoaded", function () {
+      var A = window.Aurelia;
+      var orders = A.store.json("aurelia_orders", []);
+      var grid = document.getElementById("ordersGrid");
+      if (!Array.isArray(orders) || !orders.length) {
+        document.getElementById("ordersEmpty").hidden = false;
+        return;
+      }
+
+      grid.innerHTML = orders.map(function (order) {
+        var statusClass = "status-" + String(order.status || "confirmed").toLowerCase().replace(/\s+/g, "-");
+        var thumbs = (order.items || []).slice(0, 4).map(function (line) {
+          return '<img src="' + A.escapeHtml(line.image) + '" alt="' + A.escapeHtml(line.name) + '" loading="lazy" width="96" height="72" data-fallback-name="' + A.escapeHtml(line.name) + '">';
+        }).join("");
+        var lines = (order.items || []).map(function (line) {
+          return '<div class="order-line"><span>' + line.qty + ' × ' + A.escapeHtml(line.name) + '</span><span>' + A.formatPrice(line.unitPrice * line.qty) + '</span></div>';
+        }).join("");
+        return '<article class="order-card reveal">' +
+          '<div class="order-head"><div><span class="order-id">' + A.escapeHtml(order.id) + '</span><p class="form-note">' + new Date(order.placedAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) + ' · ' + A.escapeHtml(order.type) + '</p></div>' +
+          '<span class="status-pill ' + statusClass + '">' + A.escapeHtml(order.status) + '</span></div>' +
+          '<div class="order-thumbs">' + thumbs + '</div>' +
+          '<div>' + lines + '</div>' +
+          '<div class="summary-row total mt-md"><span>Total</span><span>' + A.formatPrice(order.totals.total) + '</span></div>' +
+          '<div class="flex flex-wrap gap-sm mt-md">' +
+            '<a class="btn btn-outline btn-sm" href="order-tracking.html?id=' + encodeURIComponent(order.id) + '">Track order</a>' +
+            '<button class="btn btn-gold btn-sm" type="button" data-reorder="' + A.escapeHtml(order.id) + '">Reorder</button>' +
+          '</div>' +
+        '</article>';
+      }).join("");
+      A.bindImageFallbacks(grid);
+
+      grid.querySelectorAll("[data-reorder]").forEach(function (button) {
+        button.addEventListener("click", function () {
+          var id = button.getAttribute("data-reorder");
+          var found = orders.filter(function (o) { return o.id === id; })[0];
+          if (!found) return;
+          var cart = [];
+          (found.items || []).forEach(function (line) {
+            cart.push({ key: line.key, id: line.id, name: line.name, image: line.image, category: line.category, unitPrice: line.unitPrice, size: line.size, addons: line.addons || [], note: line.note || "", qty: line.qty });
+          });
+          A.store.set("aurelia_cart", JSON.stringify(cart));
+          A.cart.renderBadge();
+          A.toast("Added " + found.id + " to your bag.");
+          window.location.href = "cart.html";
+        });
+      });
+    });
+  })();
+</script>
+
+</body>
+</html>

@@ -1,0 +1,21 @@
+@import "tailwindcss";
+
+/* Tailwind 4 theme tokens. Warm, appetizing palette used across the app. */
+@theme {
+  --color-cream: #fff8ee;
+  --color-ink: #2b1b14;
+  --color-brand-50: #fff1ef;
+  --color-brand-100: #ffded9;
+  --color-brand-500: #c8412e;
+  --color-brand-600: #ad3525;
+  --color-brand-700: #8c291d;
+  --color-gold-400: #e4b45b;
+  --color-gold-500: #cf9b3c;
+  --font-display: Georgia, "Times New Roman", serif;
+}
+
+@layer base {
+  body {
+    @apply bg-cream text-ink antialiased;
+  }
+}

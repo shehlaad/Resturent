@@ -1,0 +1,325 @@
+/* ==========================================================================
+   AURELIA — WHATSAPP ORDER UI
+   Keeps the black / gold / ivory language. Green is used only where it means
+   "open WhatsApp", so the action stays obvious without taking over the page.
+   ========================================================================== */
+
+.btn-whatsapp {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  height: 46px;
+  min-height: 46px;
+  padding: 12px 20px;
+  border: 1px solid rgba(37, 211, 102, .45);
+  border-radius: var(--radius-pill, 999px);
+  background: linear-gradient(135deg, #25D366 0%, #1DA851 48%, #128C7E 100%);
+  color: #FFFFFF;
+  font-family: inherit;
+  font-size: .9rem;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: .01em;
+  text-align: center;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  overflow: hidden;
+  isolation: isolate;
+  box-shadow: 0 8px 20px rgba(37, 211, 102, .2);
+  transition: transform .22s ease, filter .22s ease, box-shadow .22s ease;
+}
+
+.btn-whatsapp > * { position: relative; z-index: 2; }
+
+.btn-whatsapp:hover {
+  transform: translateY(-2px);
+  filter: brightness(1.08);
+  box-shadow: 0 12px 26px rgba(37, 211, 102, .34);
+}
+
+.btn-whatsapp:active { transform: scale(0.97); }
+
+.btn-whatsapp:focus-visible {
+  outline: 2px solid var(--gold, #C9A24D);
+  outline-offset: 3px;
+}
+
+.btn-whatsapp .wa-ripple {
+  position: absolute;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, .35);
+  transform: scale(0);
+  animation: waRipple .55s ease-out;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.btn-whatsapp.is-loading { pointer-events: none; opacity: .92; }
+.btn-whatsapp .wa-spinner {
+  width: 16px;
+  height: 16px;
+  border: 2px solid rgba(255,255,255,.35);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: waSpin .7s linear infinite;
+  flex: none;
+}
+
+.btn-whatsapp.btn-sm {
+  height: 46px;
+  min-height: 46px;
+  padding: 12px 20px;
+  font-size: .9rem;
+  font-weight: 700;
+  gap: 10px;
+}
+
+.btn-whatsapp.btn-block { width: 100%; }
+.btn-whatsapp.btn-lg { height: 52px; min-height: 52px; font-size: 1rem; }
+
+.wa-icon {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+  margin: 0;
+  fill: currentColor;
+}
+
+/* Labels are split so the button never clips in narrow cards. */
+.btn-whatsapp .wa-label-short { display: none; }
+
+.wa-float {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 850;
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  border: 1px solid rgba(37, 211, 102, .45);
+  border-radius: 50%;
+  background: linear-gradient(135deg, #25D366 0%, #128C7E 100%);
+  color: #FFFFFF;
+  box-shadow: 0 14px 38px rgba(0, 0, 0, .45), 0 0 0 0 rgba(37, 211, 102, .35);
+  text-decoration: none;
+  transition: transform .22s ease, box-shadow .22s ease, filter .22s ease;
+}
+
+.wa-float::before {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  border: 2px solid rgba(37, 211, 102, .45);
+  opacity: 0;
+  animation: waPulseRing 4s ease-out infinite;
+  pointer-events: none;
+}
+
+.wa-float:hover::before,
+.wa-float:focus-visible::before,
+.wa-float.is-engaged::before { animation: none; opacity: 0; }
+
+.wa-float .wa-icon { width: 28px; height: 28px; flex: 0 0 28px; fill: currentColor; }
+.wa-float:hover { transform: translateY(-2px); filter: brightness(1.06); box-shadow: 0 12px 28px rgba(37, 211, 102, .35); }
+.wa-float:active { transform: scale(0.97); }
+
+.wa-float-label {
+  position: absolute;
+  right: calc(100% + 12px);
+  top: 50%;
+  transform: translateY(-50%) translateX(6px);
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm, 10px);
+  background: var(--surface);
+  color: var(--gold-text);
+  font-size: .75rem;
+  font-weight: 600;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  box-shadow: var(--shadow-soft);
+  transition: opacity .2s ease, transform .2s ease;
+}
+
+.wa-float:hover .wa-float-label,
+.wa-float:focus-visible .wa-float-label { opacity: 1; transform: translateY(-50%) translateX(0); }
+
+.wa-dialog { max-width: 580px; }
+
+.wa-dialog .modal-header {
+  background: linear-gradient(100deg, rgba(201, 162, 77, .12), transparent 65%);
+}
+
+.wa-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--gold-text);
+  font-size: .72rem;
+  font-weight: 700;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+}
+
+.wa-kicker .wa-icon { width: 14px; height: 14px; flex: 0 0 14px; }
+
+.wa-dialog h2 {
+  margin-top: 6px;
+  font-family: var(--font-display, Georgia, serif);
+  font-size: clamp(1.4rem, 4vw, 1.8rem);
+}
+
+.wa-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0 14px;
+}
+
+.wa-grid .form-field { margin-bottom: 14px; }
+
+.wa-summary {
+  margin: 6px 0 18px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm, 10px);
+  background: var(--surface-2);
+}
+
+.wa-summary h3 {
+  margin-bottom: 8px;
+  font-size: .86rem;
+  color: var(--gold-text);
+}
+
+.wa-summary .summary-row { padding: 4px 0; }
+
+.wa-confirm-note {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin-top: 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--gold);
+  border-radius: var(--radius-sm, 10px);
+  background: var(--border-soft);
+  color: var(--text);
+  font-size: .86rem;
+  line-height: 1.5;
+}
+
+.wa-confirm-note .wa-icon { margin-top: 2px; color: #1DA851; }
+
+.wa-error {
+  display: block;
+  min-height: 16px;
+  margin-top: 4px;
+  color: #F08A8A;
+  font-size: .74rem;
+}
+
+.wa-modal .modal-footer { border-top-color: var(--border); }
+
+.wa-success-note {
+  margin: 14px auto 0;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--gold);
+  border-radius: var(--radius-sm, 10px);
+  background: var(--border-soft);
+  color: var(--text-muted);
+  font-size: .85rem;
+}
+
+/* Class selectors are more specific than the browser's [hidden] rule. */
+.btn-whatsapp[hidden],
+.wa-success-note[hidden],
+.wa-grid .form-field[hidden] { display: none !important; }
+
+.dish-actions .btn-whatsapp { flex: 1 1 auto; }
+
+[data-theme="light"] .btn-whatsapp { color: #FFFFFF; }
+[data-theme="light"] .wa-error { color: #A32020; }
+[data-theme="light"] .wa-confirm-note { background: rgba(201, 162, 77, .08); }
+
+@media (min-width: 620px) {
+  .wa-grid { grid-template-columns: 1fr 1fr; }
+  .wa-grid .wa-span-2 { grid-column: 1 / -1; }
+}
+
+@media (max-width: 520px) {
+  .btn-whatsapp .wa-label-full { display: none; }
+  .btn-whatsapp .wa-label-short { display: inline; }
+  .wa-float { right: 16px; bottom: 20px; width: 54px; height: 54px; }
+  .wa-float .wa-icon { width: 25px; height: 25px; }
+  .wa-float-label { display: none; }
+  .wa-modal .modal-footer { flex-direction: column-reverse; }
+  .wa-modal .modal-footer .btn { width: 100%; }
+}
+
+@keyframes waPulseRing {
+  0%, 70%, 100% { opacity: 0; transform: scale(0.85); }
+  75% { opacity: .55; transform: scale(1); }
+  95% { opacity: 0; transform: scale(1.7); }
+}
+
+@keyframes waRipple {
+  to { transform: scale(3.5); opacity: 0; }
+}
+
+@keyframes waSpin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn-whatsapp,
+  .wa-float,
+  .wa-float-label { transition: none !important; animation: none !important; }
+  .btn-whatsapp:hover,
+  .wa-float:hover { transform: none !important; }
+  .btn-whatsapp:active,
+  .wa-float:active { transform: scale(0.97) !important; }
+  .wa-float::before { animation: none !important; opacity: 0 !important; }
+}
+
+/* Product cards keep the same green gradient, sizing and hover as every
+   other WhatsApp button — one consistent action system across the site. */
+.dish-actions .btn-whatsapp > * { position: relative; z-index: 2; }
+
+/* High-specificity geometry so dish-card overrides cannot shrink or crowd
+   the WhatsApp action. */
+.btn-whatsapp,
+.dish-actions .dish-action-wa.btn-whatsapp {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  height: 46px;
+  min-height: 46px;
+  padding: 12px 20px;
+  font-size: .9rem;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+/* The recommendation card is two columns well below 1100px, leaving only
+   ~130px per action. Use the short label there so nothing clips. */
+@media (max-width: 1100px) {
+  .dish-actions--pair .btn-whatsapp .wa-label-full { display: none; }
+  .dish-actions--pair .btn-whatsapp .wa-label-short { display: inline; }
+}
+
+@media (max-width: 520px) {
+  .btn-whatsapp,
+  .dish-actions .dish-action-wa.btn-whatsapp {
+    gap: 10px;
+    padding: 12px 20px;
+    font-size: .82rem;
+  }
+}
