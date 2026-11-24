@@ -984,8 +984,9 @@ section[id], [id="main"] { scroll-margin-top: calc(var(--header-height) + 16px);
   opacity: 1;
   transition: transform .55s var(--ease), opacity .3s ease;
 }
-/* is-pending is added by the controller only while a photo is loading. */
-.gallery-media img.is-pending { opacity: 0; }
+/* Pending photos stay transparent over the shimmer instead of being forced
+   invisible; this keeps lazy-loaded cards from ever flashing black. */
+.gallery-media img.is-pending { opacity: 1; }
 .gallery-media img.is-loaded,
 .gallery-media img[data-fallback-shown="true"] { opacity: 1; }
 .gallery-item:hover .gallery-media img,
