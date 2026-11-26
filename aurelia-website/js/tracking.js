@@ -76,9 +76,14 @@
     document.getElementById("trackTotal").textContent = A.formatPrice(order.totals.total);
     document.getElementById("trackPlaced").textContent = new Date(order.placedAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
     var items = document.getElementById("trackItems");
-    if (items) items.innerHTML = order.items.map(function (line) {
-      return '<li><span>' + line.qty + ' × ' + A.escapeHtml(line.name) + '</span><strong>' + A.formatPrice(line.unitPrice * line.qty) + '</strong></li>';
-    }).join("");
+    if (items) {
+      items.innerHTML = order.items.map(function (line) {
+        return '<li><img class="dish-photo" src="' + A.escapeHtml(A.imageSrc(line.image, line.name)) + '" alt="' + A.escapeHtml(line.name) +
+          '" width="48" height="48" loading="lazy" style="width:48px;height:48px;object-fit:cover;border-radius:10px;flex:none" data-fallback-name="' + A.escapeHtml(line.name) + '">' +
+          '<span>' + A.clampQty(line.qty) + ' × ' + A.escapeHtml(line.name) + '</span><strong>' + A.formatPrice(line.unitPrice * line.qty) + '</strong></li>';
+      }).join("");
+      A.bindImageFallbacks(items);
+    }
     var rider = document.getElementById("riderName");
     if (rider) rider.textContent = order.type === "Delivery" ? "Kabir S." : "Counter team";
     var riderPhone = document.getElementById("riderPhone");

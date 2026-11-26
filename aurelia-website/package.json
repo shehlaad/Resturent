@@ -1,0 +1,19 @@
+{
+  "name": "aurelia-restaurant",
+  "version": "1.0.0",
+  "private": true,
+  "description": "AURELIA restaurant website, Supabase migrations and owner operations in one project.",
+  "scripts": {
+    "dev": "npx serve . -l 3000",
+    "check": "node scripts/check-public-secrets.mjs",
+    "db:check": "node scripts/check-supabase.mjs",
+    "db:seed:live": "node scripts/generate-live-seed.mjs",
+    "test:whatsapp-order": "node scripts/test-whatsapp-order.mjs"
+  },
+  "devDependencies": {
+    "serve": "14.2.8"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

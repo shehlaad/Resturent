@@ -12,7 +12,12 @@
   "use strict";
 
   var FALLBACK_MESSAGE = "Using locally cached content - live Supabase data is unavailable";
-  var fallbackShown = false;
+  var SECTION_NAMES = {
+    menu_items: "Featured dishes",
+    categories: "Menu categories",
+    site_settings: "Site settings"
+  };
+  var fallbackShown = {};
 
   function logError(label, error) {
     var text = error && error.message ? error.message : String(error);
@@ -20,11 +25,18 @@
     console.error("[AURELIA][API] " + label + " failed" + code + ": " + text);
   }
 
-  function notifyFallback() {
-    if (fallbackShown) return;
-    fallbackShown = true;
+  function fallbackMessage(table) {
+    var section = SECTION_NAMES[table] || "Content";
+    return section + " are using locally cached content — live Supabase data is unavailable.";
+  }
+
+  function notifyFallback(table) {
+    var key = table || "default";
+    if (fallbackShown[key]) return;
+    fallbackShown[key] = true;
+    var message = fallbackMessage(table);
     if (window.Aurelia && typeof window.Aurelia.toast === "function") {
-      window.Aurelia.toast(FALLBACK_MESSAGE, true);
+      window.Aurelia.toast(message, true);
       return;
     }
     var el = document.getElementById("aurelia-api-toast");
@@ -40,7 +52,7 @@
         "box-shadow:0 16px 40px rgba(0,0,0,.45);opacity:0;transition:opacity .2s ease;";
       document.body.appendChild(el);
     }
-    el.textContent = FALLBACK_MESSAGE;
+    el.textContent = message;
     if (typeof window.requestAnimationFrame === "function") {
       window.requestAnimationFrame(function () { el.style.opacity = "1"; });
     } else {
@@ -101,11 +113,13 @@
     var helper = window.AureliaSupabase;
     if (!helper || typeof helper.whenReady !== "function") {
       logError(table, new Error("js/supabase-client.js is not loaded"));
-      notifyFallback();
+      notifyFallback(table);
       return Promise.resolve({ data: localFn(), error: new Error("Supabase client unavailable"), source: "local" });
     }
     return helper.whenReady().then(function (client) {
       var query = client.from(table).select("*");
+      if (table === "menu_items") query = query.eq("is_available", true);
+      if (table === "categories") query = query.eq("is_active", true);
       if (orderColumn) query = query.order(orderColumn, { ascending: true });
       return query;
     }).then(function (result) {
@@ -113,7 +127,7 @@
       return { data: result.data || [], error: null, source: "supabase" };
     }).catch(function (error) {
       logError(table, error);
-      notifyFallback();
+      notifyFallback(table);
       return { data: localFn(), error: error, source: "local" };
     });
   }
@@ -126,7 +140,8 @@
     getCategories: getCategories,
     getMenuItems: getMenuItems,
     getSiteSettings: getSiteSettings,
-    fallbackMessage: FALLBACK_MESSAGE
+    fallbackMessage: FALLBACK_MESSAGE,
+    fallbackMessageFor: fallbackMessage
   };
 
   window.getCategories = getCategories;

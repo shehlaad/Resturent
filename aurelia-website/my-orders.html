@@ -114,7 +114,7 @@
       grid.innerHTML = orders.map(function (order) {
         var statusClass = "status-" + String(order.status || "confirmed").toLowerCase().replace(/\s+/g, "-");
         var thumbs = (order.items || []).slice(0, 4).map(function (line) {
-          return '<img src="' + A.escapeHtml(line.image) + '" alt="' + A.escapeHtml(line.name) + '" loading="lazy" width="96" height="72" data-fallback-name="' + A.escapeHtml(line.name) + '">';
+          return '<img class="dish-photo" src="' + A.escapeHtml(A.imageSrc(line.image, line.name)) + '" alt="' + A.escapeHtml(line.name) + '" loading="lazy" width="96" height="72" data-fallback-name="' + A.escapeHtml(line.name) + '">';
         }).join("");
         var lines = (order.items || []).map(function (line) {
           return '<div class="order-line"><span>' + line.qty + ' × ' + A.escapeHtml(line.name) + '</span><span>' + A.formatPrice(line.unitPrice * line.qty) + '</span></div>';

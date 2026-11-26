@@ -40,6 +40,9 @@
     .choice small { font-size:.72rem; color:var(--text-muted); }
     .res-aside { padding:28px; border:1px solid var(--border); border-radius:var(--radius); background:var(--surface); }
     .confirm-detail { display:flex; justify-content:space-between; gap:12px; padding:10px 0; border-bottom:1px solid var(--border-soft); font-size:.9rem; }
+    .form-status { min-height:1.4em; margin-top:12px; font-size:.88rem; font-weight:600; }
+    .form-status.is-error { color:#E2745D; }
+    .submit-btn[aria-busy="true"] { cursor:wait; opacity:.8; }
   </style>
 </head>
 <body>
@@ -102,11 +105,12 @@
               <span class="eyebrow">Step 3</span><h3 class="mt-sm">Your details</h3>
               <div class="grid grid-2 mt-md" style="gap:0 16px">
                 <label class="form-field"><span>Name</span><input class="input" id="resName" type="text" data-rules="required|minlen:2" data-label="Name" placeholder="Your name" autocomplete="name"><span class="field-error"></span></label>
-                <label class="form-field"><span>Phone</span><input class="input" id="resPhone" type="tel" data-rules="required|phone" data-label="Phone" placeholder="+91 98765 43210" autocomplete="tel"><span class="field-error"></span></label>
+                <label class="form-field"><span>Phone</span><input class="input" id="resPhone" type="tel" data-rules="required|phone" data-label="Phone" placeholder="03XX XXXXXXX" autocomplete="tel"><span class="field-error"></span></label>
               </div>
               <label class="form-field"><span>Email</span><input class="input" id="resEmail" type="email" data-rules="required|email" data-label="Email" placeholder="you@example.com" autocomplete="email"><span class="field-error"></span></label>
               <label class="form-field"><span>Special requests</span><textarea class="textarea" id="resNote" placeholder="Birthday, allergy, high chair, quiet corner…"></textarea></label>
               <button class="btn btn-gold btn-lg btn-block mt-md" type="submit">Confirm reservation</button>
+              <p class="form-status" id="resStatus" role="status" aria-live="polite" aria-atomic="true"></p>
             </div>
           </div>
 
@@ -165,12 +169,37 @@
       var A = window.Aurelia;
       var form = document.getElementById("reservationForm");
       var dateField = document.getElementById("resDate");
+      var submitButton = form.querySelector('button[type="submit"]');
+      var status = document.getElementById("resStatus");
+      var submitting = false;
       var today = new Date().toISOString().split("T")[0];
       dateField.min = today;
       dateField.value = today;
 
+      function setStatus(message, isError) {
+        if (!status) return;
+        status.textContent = message || "";
+        status.className = "form-status" + (isError ? " is-error" : "");
+      }
+
+      function setBusy(busy) {
+        if (!submitButton) return;
+        submitButton.disabled = busy;
+        submitButton.classList.toggle("submit-btn", busy);
+        if (busy) {
+          submitButton.setAttribute("aria-busy", "true");
+          submitButton.textContent = "Sending request…";
+        } else {
+          submitButton.removeAttribute("aria-busy");
+          submitButton.textContent = "Confirm reservation";
+        }
+      }
+
       form.addEventListener("submit", function (e) {
         e.preventDefault();
+        if (submitting) return;
+        setStatus("", false);
+
         var fields = Array.prototype.slice.call(form.querySelectorAll("[data-rules]"));
         var invalid = null;
         fields.forEach(function (field) {
@@ -178,37 +207,84 @@
           A.setFieldError(field, msg);
           if (msg && !invalid) invalid = field;
         });
-        if (invalid) { invalid.focus(); A.toast("Please check the highlighted fields.", true); return; }
+        if (invalid) {
+          invalid.focus();
+          setStatus("Please check the highlighted fields.", true);
+          A.toast("Please check the highlighted fields.", true);
+          return;
+        }
 
-        var value = function (id) { return document.getElementById(id).value; };
-        var booking = {
-          id: "RES-" + Date.now().toString().slice(-6),
+        var value = function (id) { return document.getElementById(id).value.trim(); };
+        var guests = parseInt(value("resGuests"), 10);
+        if (!isFinite(guests) || guests < 1 || guests > 20) {
+          setStatus("Please choose between 1 and 20 guests.", true);
+          A.toast("Please choose between 1 and 20 guests.", true);
+          return;
+        }
+
+        var tableType = (document.querySelector('input[name="tableType"]:checked') || {}).value || "Window table";
+        var note = value("resNote");
+        var phone = A.normalizePakistaniPhone(value("resPhone"));
+        if (!phone) {
+          setStatus("Use a Pakistani number like 03XX XXXXXXX.", true);
+          document.getElementById("resPhone").focus();
+          return;
+        }
+        var payload = {
           name: value("resName"),
+          phone: phone,
           email: value("resEmail"),
-          phone: value("resPhone"),
-          date: value("resDate"),
-          time: value("resTime"),
-          guests: value("resGuests"),
-          tableType: (document.querySelector('input[name="tableType"]:checked') || {}).value || "Window table",
-          note: value("resNote"),
-          status: "Confirmed"
+          reservation_date: value("resDate"),
+          reservation_time: value("resTime"),
+          guests: guests,
+          notes: [tableType, note].filter(Boolean).join(" · ")
         };
-        var list = A.store.json("aurelia_reservations", []);
-        if (!Array.isArray(list)) list = [];
-        list.unshift(booking);
-        A.store.set("aurelia_reservations", JSON.stringify(list));
 
-        document.getElementById("resSummary").innerHTML =
-          '<div class="confirm-detail"><span>Reference</span><strong>' + A.escapeHtml(booking.id) + '</strong></div>' +
-          '<div class="confirm-detail"><span>When</span><strong>' + A.escapeHtml(booking.date) + ' at ' + A.escapeHtml(booking.time) + '</strong></div>' +
-          '<div class="confirm-detail"><span>Guests</span><strong>' + A.escapeHtml(booking.guests) + '</strong></div>' +
-          '<div class="confirm-detail"><span>Table</span><strong>' + A.escapeHtml(booking.tableType) + '</strong></div>';
+        var helper = window.AureliaSupabase;
+        if (!helper || typeof helper.whenReady !== "function" || !helper.isConfigured()) {
+          setStatus("Reservations are unavailable right now. Please call us instead.", true);
+          A.toast("Reservations are unavailable right now. Please call us instead.", true);
+          return;
+        }
 
-        var modal = document.getElementById("reservationModal");
-        modal.classList.add("is-open");
-        modal.setAttribute("aria-hidden", "false");
-        document.body.classList.add("modal-open");
-        A.toast("Reservation confirmed for " + booking.name + ".");
+        submitting = true;
+        setBusy(true);
+        setStatus("Sending your reservation request…", false);
+
+        helper.whenReady().then(function (client) {
+          return helper.withTimeout(
+            client.from("reservations").insert(payload).select("id, reservation_date, reservation_time, guests"),
+            "reservations", 12000
+          );
+        }).then(function (result) {
+          if (result.error) throw result.error;
+          var row = (result.data && result.data[0]) || {};
+          var reference = row.id ? String(row.id).slice(0, 8).toUpperCase() : "AURELIA";
+
+          document.getElementById("resSummary").innerHTML =
+            '<div class="confirm-detail"><span>Reference</span><strong>' + A.escapeHtml(reference) + '</strong></div>' +
+            '<div class="confirm-detail"><span>When</span><strong>' + A.escapeHtml(payload.reservation_date) + ' at ' + A.escapeHtml(payload.reservation_time) + '</strong></div>' +
+            '<div class="confirm-detail"><span>Guests</span><strong>' + guests + '</strong></div>' +
+            '<div class="confirm-detail"><span>Table</span><strong>' + A.escapeHtml(tableType) + '</strong></div>';
+
+          form.reset();
+          dateField.min = today;
+          dateField.value = today;
+          var modal = document.getElementById("reservationModal");
+          modal.classList.add("is-open");
+          modal.setAttribute("aria-hidden", "false");
+          document.body.classList.add("modal-open");
+          setStatus("Request received. We will confirm your table shortly.", false);
+          A.toast("Reservation requested for " + payload.name + ".");
+        }).catch(function (error) {
+          console.error("[AURELIA][Reservation] insert failed:", error);
+          var friendly = helper.friendlyError(error);
+          setStatus(friendly, true);
+          A.toast(friendly, true);
+        }).then(function () {
+          submitting = false;
+          setBusy(false);
+        });
       });
     });
   })();

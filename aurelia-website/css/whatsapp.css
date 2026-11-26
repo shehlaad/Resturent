@@ -224,6 +224,16 @@
   font-size: .74rem;
 }
 
+/* In-modal save/network failure. Same type scale as field errors, but it can
+   hold a full sentence and is hidden until create_order actually fails. */
+.wa-form-error {
+  margin-top: 12px;
+  font-size: .82rem;
+  line-height: 1.45;
+}
+
+.wa-form-error[hidden] { display: none !important; }
+
 .wa-modal .modal-footer { border-top-color: var(--border); }
 
 .wa-success-note {

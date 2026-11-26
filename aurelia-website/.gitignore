@@ -5,3 +5,12 @@ node_modules/
 .env
 .env.*
 !.env.example
+
+# Supabase CLI local state and build output
+supabase/.temp/
+.next/
+dist/
+
+# Local tooling
+.vercel/
+*.log

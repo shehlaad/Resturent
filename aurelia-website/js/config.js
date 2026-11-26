@@ -67,10 +67,11 @@
     siteBaseUrl: siteBaseUrl,
     orderNumberPrefix: ORDER_NUMBER_PREFIX,
 
-    /* Used by cart.js so the bag and the WhatsApp message agree. */
-    deliveryFee: 49,
-    freeDeliveryAbove: 999,
-    taxRate: 0.05,
+    /* Mirrors site_settings.delivery_fee and create_order(). No tax, no
+       free-delivery threshold: the browser estimate must match the RPC. */
+    deliveryFee: 150,
+    freeDeliveryAbove: 0,
+    taxRate: 0,
 
     whatsappNumber: WHATSAPP_NUMBER,
     whatsappDisplay: whatsappDisplay,

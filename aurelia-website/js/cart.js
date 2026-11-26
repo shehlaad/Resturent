@@ -14,29 +14,32 @@
   var CART_KEY = "aurelia_cart";
   var COUPON_KEY = "aurelia_coupon";
 
+  var UI = window.AureliaUI || {};
   var moneyConfig = window.AURELIA_CONFIG || {};
-  var TAX_RATE = Number(moneyConfig.taxRate);
-  if (!isFinite(TAX_RATE)) TAX_RATE = 0.05;
-  var DELIVERY_FEE = Number(moneyConfig.deliveryFee);
-  if (!isFinite(DELIVERY_FEE)) DELIVERY_FEE = 49;
-  var FREE_DELIVERY_ABOVE = Number(moneyConfig.freeDeliveryAbove);
-  if (!isFinite(FREE_DELIVERY_ABOVE)) FREE_DELIVERY_ABOVE = 999;
 
-  var SIZE_PRICES = { Regular: 0, Large: 120, Family: 220 };
+  /* create_order() charges menu price × quantity, adds delivery only for
+     delivery orders and subtracts the database coupon. There is no client-side
+     tax, free-delivery threshold or surcharge for size/add-ons, so the browser
+     estimate can never disagree with the server-confirmed total. */
+  var TAX_RATE = 0;
+  var DELIVERY_FEE = Number(moneyConfig.deliveryFee);
+  if (!isFinite(DELIVERY_FEE) || DELIVERY_FEE <= 0) DELIVERY_FEE = 150;
+
+  var SIZE_PRICES = { Regular: 0, Large: 0, Family: 0 };
   var ADDON_PRICES = {
-    "Extra Cheese": 60,
-    "Extra Patty": 150,
-    "Avocado": 80,
-    "Crispy Bacon": 90,
-    "Extra Sauce": 30
+    "Extra Cheese": 0,
+    "Extra Patty": 0,
+    "Avocado": 0,
+    "Crispy Bacon": 0,
+    "Extra Sauce": 0
   };
 
+  /* Exactly the coupons seeded in public.coupons. Percent coupons have no cap
+     on the server, so the estimate must not invent one here either. */
   var COUPONS = {
-    AURELIA10: { type: "percent", value: 10, cap: 200, label: "10% off your order" },
-    WELCOME10: { type: "percent", value: 10, cap: 150, label: "10% welcome discount" },
-    ROYAL15:   { type: "percent", value: 15, cap: 300, label: "15% royal discount" },
-    GOLD50:    { type: "flat", value: 50, min: 499, label: "Rs. 50 off orders above Rs. 499" },
-    FREESHIP:  { type: "shipping", label: "Free delivery" }
+    AURELIA10:  { type: "percent", value: 10, min: 1000, label: "10% off orders above Rs. 1,000" },
+    WELCOME200: { type: "fixed",   value: 200, min: 1500, label: "Rs. 200 off orders above Rs. 1,500" },
+    EID15:      { type: "percent", value: 15, min: 2000, label: "15% off orders above Rs. 2,000" }
   };
 
   /* --------------------------------------------------------------------- */
@@ -60,10 +63,13 @@
     return id + "::" + size + "::" + addons.slice().sort().join(",");
   }
 
-  function findLine(key) {
-    var cart = getCart();
-    for (var i = 0; i < cart.length; i += 1) {
-      if (cart[i].key === key) return cart[i];
+  /* Pass the already-loaded cart when you intend to mutate it: getCart()
+     returns a freshly parsed array, so looking the line up in a second copy
+     would silently discard the quantity change. */
+  function findLine(key, cart) {
+    var lines = cart || getCart();
+    for (var i = 0; i < lines.length; i += 1) {
+      if (lines[i].key === key) return lines[i];
     }
     return null;
   }
@@ -98,13 +104,15 @@
     options.addons = options.addons || [];
     options.note = options.note || "";
 
-    var amount = Math.max(1, parseInt(qty, 10) || 1);
+    var amount = A.clampQty ? A.clampQty(qty) : Math.max(1, Math.min(20, parseInt(qty, 10) || 1));
     var key = makeKey(id, options);
     var cart = getCart();
-    var line = findLine(key);
+    var line = findLine(key, cart);
 
     if (line) {
-      line.qty += amount;
+      /* Same dish + same options is ONE line. Adding twice aggregates, and the
+         total can never exceed the 20-per-dish stepper limit. */
+      line.qty = (A.clampQty ? A.clampQty(line.qty + amount) : Math.max(1, Math.min(20, line.qty + amount)));
       line.note = options.note || line.note;
     } else {
       cart.push({
@@ -135,19 +143,22 @@
   }
 
   function setQty(key, qty) {
-    var amount = parseInt(qty, 10) || 0;
+    var amount = parseInt(qty, 10);
+    if (!isFinite(amount)) return;
     var cart = getCart();
     if (amount <= 0) {
       cart = cart.filter(function (line) { return line.key !== key; });
     } else {
-      cart.forEach(function (line) { if (line.key === key) line.qty = Math.min(amount, 99); });
+      cart.forEach(function (line) {
+        if (line.key === key) line.qty = A.clampQty ? A.clampQty(amount) : Math.max(1, Math.min(20, amount));
+      });
     }
     saveCart(cart);
   }
 
   function increment(key, delta) {
     var line = findLine(key);
-    if (line) setQty(key, line.qty + delta);
+    if (line) setQty(key, A.clampQty ? A.clampQty(line.qty + delta) : Math.max(1, Math.min(20, line.qty + delta)));
   }
 
   function clear() {
@@ -165,39 +176,63 @@
 
   function getCoupon() { return A.store.get(COUPON_KEY) || ""; }
 
-  function totals() {
+  function totals(orderType) {
     var sub = subtotal();
     var discount = 0;
-    var shippingDiscount = 0;
     var code = getCoupon().toUpperCase();
     var coupon = COUPONS[code];
+    var type = String(orderType || "delivery").toLowerCase();
 
-    if (coupon && sub > 0) {
-      if (coupon.type === "percent") {
-        discount = A.roundMoney(Math.min(sub * coupon.value / 100, coupon.cap || Infinity));
-      } else if (coupon.type === "flat" && sub >= (coupon.min || 0)) {
-        discount = A.roundMoney(coupon.value);
-      } else if (coupon.type === "shipping") {
-        shippingDiscount = A.roundMoney(DELIVERY_FEE);
-      }
+    if (coupon && sub > 0 && sub >= (coupon.min || 0)) {
+      discount = A.roundMoney(coupon.type === "percent"
+        ? sub * coupon.value / 100
+        : coupon.value);
+      discount = Math.min(discount, sub);
     }
 
-    var taxable = A.roundMoney(Math.max(0, sub - discount));
-    var tax = A.roundMoney(taxable * TAX_RATE);
-    var delivery = A.roundMoney(sub >= FREE_DELIVERY_ABOVE ? 0 : Math.max(0, DELIVERY_FEE - shippingDiscount));
-    if (sub === 0) { tax = 0; delivery = 0; }
-
-    var total = A.roundMoney(taxable + tax + delivery);
+    var delivery = sub > 0 && type === "delivery" ? A.roundMoney(DELIVERY_FEE) : 0;
+    var total = A.roundMoney(Math.max(0, sub - discount) + delivery);
     return {
       subtotal: sub,
       discount: discount,
-      shippingDiscount: shippingDiscount,
-      tax: tax,
+      shippingDiscount: 0,
+      tax: 0,
       delivery: delivery,
       total: total,
-      coupon: coupon ? code : "",
+      coupon: discount > 0 ? code : "",
       couponLabel: coupon ? coupon.label : ""
     };
+  }
+
+  /* A bag is persisted so it survives reloads, but its prices are not. Once
+     Supabase (or the emergency local data) has hydrated, every stored line is
+     re-priced from that live menu. A price changed in the admin panel is
+     therefore visible after an ordinary page reload. */
+  function refreshLivePrices() {
+    var cart = getCart();
+    var menu = window.AureliaMenu;
+    if (!menu || typeof menu.find !== "function") return;
+    var changed = false;
+    cart.forEach(function (line) {
+      var item = menu.find(line.id);
+      if (!item) return;
+      var price = unitPrice(item, { size: line.size, addons: line.addons || [] });
+      /* Keep the raw image_url only. An empty value renders as a clean
+         placeholder; it must never become a data URL that WhatsApp could send. */
+      var image = item.image || "";
+      var alt = A.dishAlt(item);
+      var category = item.category || line.category;
+      if (line.unitPrice !== price || line.name !== item.name || line.image !== image ||
+          line.alt !== alt || line.category !== category) {
+        line.unitPrice = price;
+        line.name = item.name;
+        line.image = image;
+        line.alt = alt;
+        line.category = category;
+        changed = true;
+      }
+    });
+    if (changed) saveCart(cart);
   }
 
   function applyCoupon(rawCode) {
@@ -268,6 +303,26 @@
     return "<span class=\"mini-meta\">" + line.addons.map(A.escapeHtml).join(" · ") + "</span>";
   }
 
+  /* The bag uses the same stepper markup as the menu. data-cart-key tells
+     main.js's shared stepper events which localStorage line to update. */
+  function lineStepper(line, className) {
+    if (UI.quantityControl) {
+      return UI.quantityControl({ name: line.name }, {
+        A: A,
+        cartKey: line.key,
+        quantity: line.qty,
+        annotate: false,
+        className: className || "line-qty"
+      });
+    }
+    return '<div class="qty-stepper" data-cart-key="' + A.escapeHtml(line.key) + '">' +
+      '<button type="button" data-qty-step="-1" aria-label="Decrease quantity">−</button>' +
+      '<input type="number" name="qty" min="1" max="20" step="1" inputmode="numeric" value="' + A.clampQty(line.qty) + '" ' +
+        'data-qty-name="' + A.escapeHtml(line.name) + '" aria-label="Quantity for ' + A.escapeHtml(line.name) + '">' +
+      '<button type="button" data-qty-step="1" aria-label="Increase quantity">+</button>' +
+      '<span class="sr-only" data-qty-announce aria-live="polite"></span></div>';
+  }
+
   function renderMiniCart(container) {
     if (!container) return;
     var cart = getCart();
@@ -296,7 +351,7 @@
       var lineTotal = A.formatPrice(A.roundMoney(line.unitPrice * line.qty));
       return "" +
         "<div class=\"mini-cart-line\">" +
-          "<img src=\"" + A.escapeHtml(media.image) + "\" alt=\"" + A.escapeHtml(media.alt) + "\" loading=\"lazy\" width=\"72\" height=\"72\" data-fallback-name=\"" + A.escapeHtml(media.alt) + "\">" +
+          "<img class=\"dish-photo\" src=\"" + A.escapeHtml(A.imageSrc(media.image, media.alt)) + "\" alt=\"" + A.escapeHtml(media.alt) + "\" loading=\"lazy\" width=\"72\" height=\"72\" data-fallback-name=\"" + A.escapeHtml(media.alt) + "\">" +
           "<div class=\"mini-cart-line-body\">" +
             "<div class=\"mini-cart-line-top\">" +
               "<div style=\"min-width:0\">" +
@@ -310,11 +365,7 @@
             "</div>" +
             "<div class=\"mini-cart-line-foot\">" +
               "<span>" + lineTotal + "</span>" +
-              "<div class=\"qty\">" +
-                "<button type=\"button\" data-cart-dec=\"" + A.escapeHtml(line.key) + "\" aria-label=\"Decrease quantity of " + A.escapeHtml(line.name) + "\">−</button>" +
-                "<span>" + line.qty + "</span>" +
-                "<button type=\"button\" data-cart-inc=\"" + A.escapeHtml(line.key) + "\" aria-label=\"Increase quantity of " + A.escapeHtml(line.name) + "\">+</button>" +
-              "</div>" +
+              lineStepper(line, "mini-qty") +
             "</div>" +
           "</div>" +
         "</div>";
@@ -366,7 +417,7 @@
       var media = lineMedia(line);
       return "" +
         "<article class=\"cart-line\" data-line=\"" + A.escapeHtml(line.key) + "\">" +
-          "<img class=\"cart-line-img\" src=\"" + A.escapeHtml(media.image) + "\" alt=\"" + A.escapeHtml(media.alt) + "\" loading=\"lazy\" width=\"120\" height=\"90\" data-fallback-name=\"" + A.escapeHtml(media.alt) + "\">" +
+          "<img class=\"cart-line-img dish-photo\" src=\"" + A.escapeHtml(A.imageSrc(media.image, media.alt)) + "\" alt=\"" + A.escapeHtml(media.alt) + "\" loading=\"lazy\" width=\"120\" height=\"90\" data-fallback-name=\"" + A.escapeHtml(media.alt) + "\">" +
           "<div class=\"cart-line-body\">" +
             "<div class=\"cart-line-top\">" +
               "<div>" +
@@ -376,11 +427,7 @@
               "<strong class=\"price\">" + A.formatPrice(A.roundMoney(line.unitPrice * line.qty)) + "</strong>" +
             "</div>" +
             "<div class=\"cart-line-actions\">" +
-              "<div class=\"qty\">" +
-                "<button type=\"button\" data-cart-dec=\"" + A.escapeHtml(line.key) + "\" aria-label=\"Decrease quantity\">−</button>" +
-                "<span>" + line.qty + "</span>" +
-                "<button type=\"button\" data-cart-inc=\"" + A.escapeHtml(line.key) + "\" aria-label=\"Increase quantity\">+</button>" +
-              "</div>" +
+              lineStepper(line, "cart-qty") +
               "<button type=\"button\" class=\"btn btn-ghost btn-sm\" data-cart-remove=\"" + A.escapeHtml(line.key) + "\">Remove</button>" +
             "</div>" +
           "</div>" +
@@ -396,7 +443,7 @@
         "<h3 class=\"card-title mb-md\">Order summary</h3>" +
         "<div class=\"summary-row\"><span>Subtotal</span><span>" + A.formatPrice(t.subtotal) + "</span></div>" +
         (t.discount ? "<div class=\"summary-row\"><span>Discount (" + A.escapeHtml(t.coupon) + ")</span><span>−" + A.formatPrice(t.discount) + "</span></div>" : "") +
-        "<div class=\"summary-row\"><span>Tax (5%)</span><span>" + A.formatPrice(t.tax) + "</span></div>" +
+        (t.tax > 0 ? "<div class=\"summary-row\"><span>Tax</span><span>" + A.formatPrice(t.tax) + "</span></div>" : "") +
         "<div class=\"summary-row\"><span>Delivery</span><span>" + (t.delivery === 0 ? "Free" : A.formatPrice(t.delivery)) + "</span></div>" +
         "<div class=\"summary-row total\"><span>Total</span><span>" + A.formatPrice(t.total) + "</span></div>" +
         "<button type=\"button\" class=\"btn btn-whatsapp btn-block btn-lg mt-md\" id=\"cartWhatsappButton\">" +
@@ -404,7 +451,7 @@
           "Order on WhatsApp" +
         "</button>" +
         "<a class=\"btn btn-outline btn-block mt-sm\" href=\"checkout.html\">Continue to checkout</a>" +
-        "<p class=\"form-note mt-sm text-center\">Free delivery on orders above " + A.formatPrice(FREE_DELIVERY_ABOVE) + ".</p>";
+        "<p class=\"form-note mt-sm text-center\">Delivery is added for delivery orders only. Final totals are confirmed by the restaurant.</p>";
     }
 
     var couponField = document.getElementById("couponCode");
@@ -467,7 +514,46 @@
   }
 
   function bindCartActions() {
+    /* A stepper decrement at 1 means "remove". Catch it before main.js's
+       shared stepper clamps the value back to 1, and always ask first. */
     document.addEventListener("click", function (e) {
+      if (!e.target || typeof e.target.closest !== "function") return;
+      var minus = e.target.closest('[data-qty-step="-1"]');
+      if (!minus) return;
+      var pill = minus.closest(".qty-stepper[data-cart-key]");
+      if (!pill) return;
+      var input = pill.querySelector('input[name="qty"]');
+      if (!input || (A.clampQty ? A.clampQty(input.value) : (parseInt(input.value, 10) || 1)) > 1) return;
+      var line = findLine(pill.getAttribute("data-cart-key"));
+      if (!line) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (window.confirm("Remove " + line.name + " from your bag?")) remove(line.key);
+    }, true);
+
+    /* main.js owns the visual stepper; the bag only persists the new value. */
+    document.addEventListener("aurelia:qty-change", function (e) {
+      if (!e.target || typeof e.target.closest !== "function") return;
+      if (e.detail && e.detail.immediate === false) return;
+      var pill = e.target.closest(".qty-stepper[data-cart-key]");
+      if (!pill) return;
+      var key = pill.getAttribute("data-cart-key");
+      var qty = A.clampQty ? A.clampQty(e.target.value) : Math.max(1, Math.min(20, parseInt(e.target.value, 10) || 1));
+      var line = findLine(key);
+      if (!line || line.qty === qty) return;
+      var wasFocused = document.activeElement === e.target;
+      setQty(key, qty);
+      if (wasFocused) {
+        var steppers = document.querySelectorAll('.qty-stepper[data-cart-key] input[name="qty"]');
+        for (var i = 0; i < steppers.length; i += 1) {
+          var host = steppers[i].closest(".qty-stepper");
+          if (host && host.getAttribute("data-cart-key") === key) { steppers[i].focus(); break; }
+        }
+      }
+    });
+
+    document.addEventListener("click", function (e) {
+      if (!e.target || typeof e.target.closest !== "function") return;
       var dec = e.target.closest("[data-cart-dec]");
       if (dec) { increment(dec.getAttribute("data-cart-dec"), -1); return; }
       var inc = e.target.closest("[data-cart-inc]");
@@ -517,6 +603,7 @@
     removeCoupon: removeCoupon,
     coupons: COUPONS,
     renderBadge: renderBadge,
+    refreshLivePrices: refreshLivePrices,
     renderMiniCart: renderMiniCart,
     renderCartPage: renderCartPage,
     flyToCart: flyToCart,
@@ -543,13 +630,16 @@
       renderCartPage(document.getElementById("cartItems"));
     });
 
-    /* Bag thumbnails resolve against live menu data, so refresh them after
-       Supabase hydration without delaying cart controls. */
+    /* Re-price the saved bag as soon as the live menu is available. This is
+       the only place stored prices are trusted for display. */
     if (window.AureliaSupabase && typeof window.AureliaSupabase.onDataReady === "function") {
       window.AureliaSupabase.onDataReady(function () {
+        refreshLivePrices();
         renderMiniCart(document.getElementById("miniCart"));
         renderCartPage(document.getElementById("cartItems"));
       });
+    } else {
+      refreshLivePrices();
     }
   }
 

@@ -15,12 +15,31 @@
 
   window.AURELIA_SUPABASE_BOOTSTRAP_ACTIVE = true;
 
+  /* Page attributes still use the friendly names the original site used.
+     The live database stores menu rows in menu_items and has no sources table,
+     so supplier copy stays in js/sources-data.js / js/ingredients.js. */
+  var TABLE_ALIASES = {
+    dishes: "menu_items",
+    sources: null,
+    gallery: "gallery_items"
+  };
   var tables = list(script.getAttribute("data-supabase-tables")).map(function (table) {
-    return table === "gallery" ? "gallery_items" : table;
-  });
+    return Object.prototype.hasOwnProperty.call(TABLE_ALIASES, table) ? TABLE_ALIASES[table] : table;
+  }).filter(Boolean);
   var controllers = list(script.getAttribute("data-controller"));
   var REQUEST_TIMEOUT_MS = 8000;
   var started = false;
+  var menuLoadedFromSupabase = false;
+  var SECTION_NAMES = {
+    menu_items: "Featured dishes",
+    categories: "Categories",
+    gallery_items: "Gallery",
+    sources: "Sources"
+  };
+
+  function sectionName(table) {
+    return SECTION_NAMES[table] || String(table);
+  }
 
   function list(value) {
     return String(value || "")
@@ -79,26 +98,43 @@
     return tags.map(function (tag) { return map[tag]; }).filter(Boolean);
   }
 
-  function mapDish(row) {
+  function mapDish(row, categoryNames) {
+    var name = asText(row.name, "Untitled dish");
     var tags = asArray(row.tags);
+    if (!tags.length) {
+      if (row.is_veg === true) tags.push("Vegetarian");
+      if (row.is_spicy === true) tags.push("Spicy");
+      if (row.is_halal === true) tags.push("Halal");
+      if (row.is_featured === true) tags.push("Chef's Pick");
+    }
     var gallery = asArray(row.gallery_images);
     var nutrition = asObject(row.nutrition);
     var badges = asArray(row.badges);
     if (!badges.length) badges = deriveBadges(tags);
+
+    /* Keep the raw public image_url from menu_items. An empty value is NOT
+       replaced with a placeholder here: orders and WhatsApp must receive the
+       real URL only, and the UI renders a clean fallback when it is missing. */
+    var image = asText(row.image_url);
+
+    var category = asText(row.category, categoryNames[row.category_id] || "Mains");
+    var minutes = asNumber(row.prep_time_minutes, asNumber(row.prep_time_min));
+
     return {
       id: asText(row.id),
-      name: asText(row.name, "Untitled dish"),
-      category: asText(row.category, "Mains"),
-      description: asText(row.description),
+      name: name,
+      category: category,
+      description: asText(row.description, "Fresh from our kitchen."),
       price: asNumber(row.price),
-      image: asText(row.image_url),
-      alt: asText(row.alt_text, asText(row.name, "Dish")),
+      image: image,
+      imageUrl: image,
+      alt: asText(row.alt_text, name + " — AURELIA dish"),
       tags: tags,
       sourceId: asText(row.source_id),
       rating: asNumber(row.rating),
       reviews: asNumber(row.review_count),
       calories: asNumber(row.calories),
-      prep: asNumber(row.prep_time_minutes) + " min",
+      prep: minutes > 0 ? minutes + " min" : "Made to order",
       ingredients: asArray(row.ingredients),
       nutrition: {
         protein: asText(nutrition.protein, "—"),
@@ -106,8 +142,9 @@
         fat: asText(nutrition.fat, "—"),
         sodium: asText(nutrition.sodium, "—")
       },
-      gallery: gallery.length ? gallery : [asText(row.image_url)],
+      gallery: gallery.length ? gallery : [image],
       badges: badges,
+      featured: row.is_featured === true,
       spicy: row.is_spicy === true || tags.indexOf("Spicy") !== -1,
       veg: row.is_veg === true || tags.indexOf("Vegetarian") !== -1 || tags.indexOf("Vegan") !== -1,
       halal: row.is_halal === true || tags.indexOf("Halal") !== -1
@@ -184,7 +221,7 @@
   }
 
   function setBusy(busy) {
-    var targets = ["menuGrid", "sourcesGrid", "sourcePreviewGrid", "galleryGrid"];
+    var targets = ["signatureGrid", "menuGrid", "sourcesGrid", "sourcePreviewGrid", "galleryGrid"];
     targets.forEach(function (id) {
       var target = document.getElementById(id);
       if (!target) return;
@@ -234,8 +271,20 @@
 
   function fetchTable(client, table) {
     var query = client.from(table).select("*");
-    if (table === "gallery_items") query = query.order("sort_order", { ascending: true });
-    else query = query.order("name", { ascending: true });
+    if (table === "menu_items") {
+      /* Only dishes marked available in the admin dashboard reach the site.
+         The live menu_items table has no sort_order column, so never order by
+         it here or PostgREST returns 400 and the site falls back to stale data. */
+      query = query.eq("is_available", true).order("name", { ascending: true });
+    } else if (table === "categories") {
+      query = query.eq("is_active", true)
+        .order("sort_order", { ascending: true })
+        .order("name", { ascending: true });
+    } else if (table === "gallery_items") {
+      query = query.order("sort_order", { ascending: true });
+    } else {
+      query = query.order("name", { ascending: true });
+    }
     return withTimeout(query, table).then(function (result) {
       if (result.error) throw result.error;
       return result.data || [];
@@ -243,22 +292,35 @@
   }
 
   function hydrate(rowsByTable) {
-    var dishRows = rowsByTable.dishes;
+    var dishRows = rowsByTable.menu_items;
+    var categoryRows = rowsByTable.categories;
     var sourceRows = rowsByTable.sources;
     var galleryRows = rowsByTable.gallery_items;
 
     if (dishRows) {
-      /* Live rows with an empty image_url inherit the cached dish photo, so
-         cards and the recommendation carousel can never render a blank frame. */
-      var cachedById = {};
-      (window.AURELIA_MENU || []).forEach(function (dish) { cachedById[dish.id] = dish; });
-      var dishes = dishRows.map(function (row) {
-        var mapped = mapDish(row);
-        if (!mapped.image && cachedById[mapped.id]) mapped.image = cachedById[mapped.id].image;
-        return mapped;
+      if (!dishRows.length) throw new Error("Supabase returned no available menu items.");
+      var categoryNames = {};
+      (categoryRows || []).forEach(function (row) {
+        categoryNames[row.id] = asText(row.name, "Mains");
       });
+      var dishes = dishRows.map(function (row) { return mapDish(row, categoryNames); });
+      menuLoadedFromSupabase = true;
       replaceArray(window.AURELIA_MENU, dishes);
       if (window.AureliaMenu) replaceArray(window.AureliaMenu.items, dishes);
+      if (window.Aurelia) replaceArray(window.Aurelia.menuItems, dishes);
+    }
+
+    if (categoryRows) {
+      var names = categoryRows.map(function (row) { return asText(row.name); }).filter(Boolean);
+      var allCategories = ["All"].concat(names);
+      replaceArray(window.AURELIA_CATEGORIES, allCategories);
+      if (window.AureliaMenu) {
+        replaceArray(window.AureliaMenu.categories, allCategories);
+        var labels = window.AureliaMenu.categoryLabels || {};
+        Object.keys(labels).forEach(function (key) { delete labels[key]; });
+        allCategories.forEach(function (name) { labels[name] = name === "All" ? "All dishes" : name; });
+      }
+      if (window.Aurelia) replaceArray(window.Aurelia.menuCategories, allCategories);
     }
 
     if (sourceRows) {
@@ -309,15 +371,20 @@
 
   function finish(source, message) {
     setBusy(false);
+    if (source === "supabase" && menuLoadedFromSupabase) {
+      console.log("Menu loaded from Supabase");
+    }
     if (message) showNotice(message);
     loadControllers(source);
   }
 
-  function fallback(reason, error) {
-    if (error) console.warn("[Aurelia][Supabase] " + reason, error);
-    else console.warn("[Aurelia][Supabase] " + reason);
+  function fallback(reason, error, subject) {
+    var detail = error ? " " + (error.message || String(error)) : "";
+    console.warn("[Aurelia][Supabase] " + reason + detail, error || "");
+    console.log("Menu loaded from local fallback");
     console.warn("[Aurelia][Supabase] Using local js/*-data.js content as fallback.");
-    finish("local", "Using locally cached content — live Supabase data is unavailable.");
+    var label = subject || sectionName("menu_items");
+    finish("local", label + " are using locally cached content — live Supabase data is unavailable.");
   }
 
   function start() {
@@ -339,23 +406,48 @@
       return;
     }
 
+    /* Resolve every table independently. A broken optional table (for example
+       categories) must not throw away a perfectly good live menu — that was
+       the cause of the homepage showing cached dishes even though menu_items
+       had loaded successfully. */
     var jobs = tables.map(function (table) {
       return fetchTable(client, table).then(function (rows) {
-        return { table: table, rows: rows };
+        return { table: table, rows: rows, ok: true };
+      }).catch(function (error) {
+        console.warn("[Aurelia][Supabase] " + sectionName(table) + " request failed. " +
+          (error && error.message ? error.message : String(error)), error);
+        return { table: table, error: error, ok: false };
       });
     });
 
     Promise.all(jobs).then(function (results) {
       var rowsByTable = {};
-      results.forEach(function (result) { rowsByTable[result.table] = result.rows; });
+      var failed = [];
+      results.forEach(function (result) {
+        if (!result.ok || (result.table === "menu_items" && !result.rows.length)) {
+          failed.push(result.table);
+          return;
+        }
+        rowsByTable[result.table] = result.rows;
+      });
+
       try {
         hydrate(rowsByTable);
-        finish("supabase");
       } catch (error) {
-        fallback("Supabase rows could not be applied.", error);
+        console.warn("[Aurelia][Supabase] Supabase rows could not be applied. " +
+          (error && error.message ? error.message : String(error)), error);
+        if (failed.indexOf("menu_items") === -1) failed.push("menu_items");
       }
-    }, function (error) {
-      fallback("Supabase request failed.", error);
+
+      if (!failed.length) { finish("supabase"); return; }
+
+      var subject = failed.map(sectionName).join(" and ");
+      if (menuLoadedFromSupabase) {
+        /* Live dishes are safe; only a secondary section is cached. */
+        finish("supabase", "Live menu loaded. " + subject + " using locally cached content.");
+      } else {
+        fallback("Supabase request failed for " + subject + ".", null, subject);
+      }
     });
   }
 

@@ -80,6 +80,26 @@
     return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
   }
 
+  /* A real photo is an https URL from Supabase Storage (or a site asset).
+     Data URLs are placeholders, never order photos — WhatsApp must not get
+     them, so this predicate is shared by the UI, the cart and the message. */
+  function hasRealImage(src) {
+    var value = String(src == null ? "" : src).trim();
+    if (!value || value === "about:blank") return false;
+    return !/^(data|blob):/i.test(value);
+  }
+
+  /* Dish images are deliberately NOT replaced with the placeholder in the
+     data model. The raw image_url stays available for orders and WhatsApp;
+     only the rendered <img> falls back when it is empty or fails to load. */
+  function imageSrc(itemOrSrc, name) {
+    var src = typeof itemOrSrc === "string" ? itemOrSrc : (itemOrSrc && itemOrSrc.image);
+    var label = typeof itemOrSrc === "string"
+      ? name
+      : ((itemOrSrc && (itemOrSrc.alt || itemOrSrc.name)) || name);
+    return hasRealImage(src) ? String(src).trim() : fallbackImageDataUrl(label || "AURELIA");
+  }
+
   function bindImageFallbacks(root) {
     var scope = root || document;
     var selector = "img[data-fallback-name]";
@@ -90,6 +110,11 @@
       if (img.getAttribute("data-fallback-bound") === "true") return;
       img.setAttribute("data-fallback-bound", "true");
 
+      function markLoaded() {
+        img.setAttribute("data-image-loaded", "true");
+        var frame = img.closest ? img.closest(".media, .dish-media, .detail-gallery-main, .thumb, .gallery-media") : null;
+        if (frame) frame.classList.add("is-image-loaded");
+      }
       function showFallback() {
         if (img.getAttribute("data-fallback-shown") === "true") return;
         img.setAttribute("data-fallback-shown", "true");
@@ -97,11 +122,78 @@
         img.alt = name;
         img.removeAttribute("srcset");
         img.src = fallbackImageDataUrl(name);
+        markLoaded();
       }
 
+      img.addEventListener("load", markLoaded);
       img.addEventListener("error", showFallback);
-      if (img.complete && img.naturalWidth === 0) showFallback();
+      if (img.complete) {
+        if (img.naturalWidth === 0) showFallback();
+        else markLoaded();
+      }
     });
+  }
+
+  /* Shared quantity stepper logic. Every stepper uses the same markup from
+     ui-components.js, so keyboard, screen reader and clamping behave the
+     same on menu cards, item details, quick view, the bag and checkout. */
+  function clampQty(value) {
+    var number = parseInt(String(value == null ? "" : value).trim(), 10);
+    if (!isFinite(number) || isNaN(number)) return 1;
+    return Math.max(1, Math.min(20, number));
+  }
+
+  function setStepperValue(input, value, announce) {
+    if (!input) return;
+    var next = clampQty(value);
+    var changed = String(input.value) !== String(next);
+    input.value = String(next);
+    var pill = input.closest(".qty-stepper");
+    var live = pill ? pill.querySelector("[data-qty-announce]") : null;
+    if (live && announce !== false) {
+      var dish = input.getAttribute("data-qty-name") || "";
+      live.textContent = "Quantity " + next + (dish ? " for " + dish : "") + ".";
+    }
+    if (!changed) return;
+    var detail = { value: next, immediate: announce !== false };
+    if (typeof CustomEvent === "function") {
+      input.dispatchEvent(new CustomEvent("aurelia:qty-change", { bubbles: true, detail: detail }));
+    } else {
+      var event = document.createEvent("Event");
+      event.initEvent("aurelia:qty-change", true, true);
+      event.detail = detail;
+      input.dispatchEvent(event);
+    }
+  }
+
+  function bindQuantitySteppers(root) {
+    var scope = root || document;
+    scope.addEventListener("click", function (event) {
+      var button = event.target.closest ? event.target.closest("[data-qty-step]") : null;
+      if (!button) return;
+      var pill = button.closest(".qty-stepper");
+      var input = pill ? pill.querySelector('input[name="qty"]') : null;
+      if (!input) return;
+      event.preventDefault();
+      setStepperValue(input, clampQty(input.value) + Number(button.getAttribute("data-qty-step")));
+      input.focus();
+    });
+    scope.addEventListener("input", function (event) {
+      if (!event.target || event.target.name !== "qty" || !event.target.closest(".qty-stepper")) return;
+      var field = event.target;
+      /* Do not rewrite while the customer is midway through typing "12". */
+      var raw = String(field.value).trim();
+      if (raw === "" || !/^\d+$/.test(raw)) return;
+      setStepperValue(field, raw, false);
+    });
+    scope.addEventListener("change", function (event) {
+      if (!event.target || event.target.name !== "qty" || !event.target.closest(".qty-stepper")) return;
+      setStepperValue(event.target, event.target.value);
+    });
+    scope.addEventListener("blur", function (event) {
+      if (!event.target || event.target.name !== "qty" || !event.target.closest(".qty-stepper")) return;
+      setStepperValue(event.target, event.target.value);
+    }, true);
   }
 
   var toastTimer;
@@ -147,7 +239,13 @@
     dishAlt: dishAlt,
     roundMoney: roundMoney,
     isPakistaniPhone: isPakistaniPhone,
+    normalizePakistaniPhone: normalizePakistaniPhone,
     fallbackImageDataUrl: fallbackImageDataUrl,
+    hasRealImage: hasRealImage,
+    imageSrc: imageSrc,
+    clampQty: clampQty,
+    setStepperValue: setStepperValue,
+    bindQuantitySteppers: bindQuantitySteppers,
     bindImageFallbacks: bindImageFallbacks,
     copyText: copyText,
     reduceMotion: reduceMotion,
@@ -578,10 +676,17 @@
   /* Pakistani numbers are accepted as 03XX XXXXXXX, +92 3XX XXXXXXX or
      0092 3XX XXXXXXX, with or without spaces/dashes. */
   function isPakistaniPhone(value) {
-    var digits = String(value || "").replace(/\D/g, "");
+    return Boolean(normalizePakistaniPhone(value));
+  }
+
+  /* Canonical storage/API format for Pakistani numbers: 923XXXXXXXXX.
+     Accepts 03XXXXXXXXX, +923XXXXXXXXX and 00923XXXXXXXXX. */
+  function normalizePakistaniPhone(value) {
+    var digits = String(value == null ? "" : value).replace(/\D/g, "");
     if (digits.length === 14 && digits.slice(0, 4) === "0092") digits = "0" + digits.slice(4);
     if (digits.length === 12 && digits.slice(0, 2) === "92") digits = "0" + digits.slice(2);
-    return /^03\d{9}$/.test(digits);
+    if (digits.length === 11 && digits.charAt(0) === "0") digits = "92" + digits.slice(1);
+    return /^923\d{9}$/.test(digits) ? digits : "";
   }
 
   function validateField(field) {
@@ -733,6 +838,7 @@
      --------------------------------------------------------------------- */
   function boot() {
     bindImageFallbacks(document);
+    bindQuantitySteppers(document);
     initLoader();
     initTheme();
     initHeader();

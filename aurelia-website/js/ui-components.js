@@ -62,12 +62,40 @@
     }).join("");
   }
 
+  /* One stepper everywhere: menu cards, quick view, dish details and the bag.
+     Buttons keep the exact accessible names required by the quantity task;
+     the dish name lives on the input and in the polite live region. */
+  function quantityControl(item, options) {
+    var settings = options || {};
+    var A = settings.A || window.Aurelia || {};
+    var name = settings.label || (item && item.name) || "dish";
+    var current = settings.quantity == null ? 1 : (A.clampQty ? A.clampQty(settings.quantity) :
+      Math.max(1, Math.min(20, parseInt(settings.quantity, 10) || 1)));
+    var escapedName = escapeHtml(name);
+    var wrapperClass = "qty-stepper" + (settings.className ? " " + settings.className : "");
+    var cartKey = settings.cartKey ? ' data-cart-key="' + escapeHtml(settings.cartKey) + '"' : "";
+    var id = settings.id ? ' id="' + escapeHtml(settings.id) + '"' : "";
+    var annotation = settings.annotate === false ? "" : '<span class="qty-stepper-label">Quantity</span>';
+    return annotation +
+      '<div class="' + escapeHtml(wrapperClass) + '"' + cartKey + id + '>' +
+        '<button type="button" data-qty-step="-1" aria-label="Decrease quantity">−</button>' +
+        '<input type="number" name="qty" min="1" max="20" step="1" inputmode="numeric" ' +
+          'value="' + current + '" aria-label="Quantity for ' + escapedName + '" data-qty-name="' + escapedName + '">' +
+        '<button type="button" data-qty-step="1" aria-label="Increase quantity">+</button>' +
+        '<span class="sr-only" data-qty-announce aria-live="polite"></span>' +
+      "</div>";
+  }
+
   function dishCard(item, options) {
     var settings = options || {};
     var A = settings.A || window.Aurelia || {};
     var formatPrice = settings.formatPrice || A.formatPrice || function (value) { return String(value); };
     var dishAlt = settings.dishAlt || A.dishAlt || function (dish) { return dish.name || ""; };
     var tags = (item.tags || item.badges || []).map(badge).join("");
+    var ratingText = Number(item.reviews) > 0
+      ? "★ " + escapeHtml(item.rating) + " (" + escapeHtml(item.reviews) + " reviews)"
+      : "New on the menu";
+    var metaText = ratingText + " · " + escapeHtml(item.calories) + " kcal · " + escapeHtml(item.prep);
     var sourceLine = "";
 
     if (settings.sourceLabel && item.sourceId) {
@@ -82,8 +110,8 @@
 
     return "" +
       '<article class="card dish-card" data-tilt data-item-id="' + escapeHtml(item.id) + '">' +
-        '<div class="media media-4x3">' +
-          '<img src="' + escapeHtml(item.image) + '" alt="' + escapeHtml(dishAlt(item)) + '" loading="lazy" ' +
+        '<div class="media media-4x3 dish-media">' +
+          '<img class="dish-photo" src="' + escapeHtml(A.imageSrc ? A.imageSrc(item) : item.image) + '" alt="' + escapeHtml(dishAlt(item)) + '" loading="lazy" ' +
             'width="800" height="600" data-fallback-name="' + escapeHtml(item.name) + '">' +
         "</div>" +
         '<div class="dish-body">' +
@@ -92,9 +120,9 @@
           "<p>" + escapeHtml(item.description) + "</p>" +
           (tags ? '<div class="dish-badges">' + tags + "</div>" : "") +
           sourceLine +
-          '<p class="form-note mt-sm">★ ' + escapeHtml(item.rating) + " (" + escapeHtml(item.reviews) +
-            " reviews) · " + escapeHtml(item.calories) + " kcal · " + escapeHtml(item.prep) + "</p>" +
+          '<p class="form-note mt-sm">' + metaText + "</p>" +
           '<div class="dish-actions">' +
+            quantityControl(item, { A: A, className: "dish-qty", annotate: false }) +
             '<button class="add-btn dish-action-add" type="button" data-add-to-cart="' + escapeHtml(item.id) + '">' +
               '<svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 7h13l-1.2 11.2a2 2 0 0 1-2 1.8H8.2a2 2 0 0 1-2-1.8L5 4.5a1.5 1.5 0 0 0-1.5-1.3H2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M9 9V7a3 3 0 0 1 6 0v2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>' +
               '<span>Add to bag</span>' +
@@ -162,6 +190,7 @@
     badge: badge,
     sectionHead: sectionHead,
     categoryTabs: categoryTabs,
+    quantityControl: quantityControl,
     dishCard: dishCard,
     galleryCard: galleryCard,
     galleryLightbox: galleryLightbox

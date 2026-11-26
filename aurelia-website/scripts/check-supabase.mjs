@@ -7,7 +7,7 @@
  * database password is read or required.
  *
  * Usage:  node scripts/check-supabase.mjs
- * Exit 0: all three site tables are readable and contain rows.
+ * Exit 0: the public tables the website reads are reachable and populated.
  * Exit 1: something is missing (the exact API error is printed).
  */
 import { readFileSync } from "node:fs";
@@ -20,8 +20,12 @@ const configPath = join(siteRoot, "js", "supabase-config.js");
 
 function readConfig() {
   const source = readFileSync(configPath, "utf8");
-  const url = source.match(/url:\s*["']([^"']+)["']/)?.[1];
-  const publishableKey = source.match(/publishableKey:\s*["']([^"']+)["']/)?.[1];
+  const url =
+    source.match(/window\.SUPABASE_URL\s*=\s*["']([^"']+)["']/)?.[1] ||
+    source.match(/url:\s*["']([^"']+)["']/)?.[1];
+  const publishableKey =
+    source.match(/window\.SUPABASE_ANON_KEY\s*=\s*["']([^"']+)["']/)?.[1] ||
+    source.match(/publishableKey:\s*["']([^"']+)["']/)?.[1];
   return { url, publishableKey };
 }
 
@@ -87,30 +91,28 @@ if (auth.status !== 200) {
   problems.push("The publishable key was rejected by Auth (expected HTTP 200).");
 }
 
-// Exactly the queries js/supabase-bootstrap.js sends from the browser.
+// Exactly the reads js/supabase-bootstrap.js sends from the browser.
 const siteTables = [
-  { table: "dishes", order: "name" },
-  { table: "sources", order: "name" },
-  { table: "gallery_items", order: "sort_order" },
+  { table: "categories", path: "rest/v1/categories?select=*&order=name.asc&limit=1", filter: "is_active=eq.true" },
+  { table: "menu_items", path: "rest/v1/menu_items?select=*&order=name.asc&limit=1", filter: "is_available=eq.true" },
+  { table: "site_settings", path: "rest/v1/site_settings?select=*&order=key.asc&limit=1", filter: "" },
 ];
 
-// These belong to the separate Express + Prisma backend database, not to the
-// static site's Supabase project. Reported for completeness only.
-const backendTables = ["categories", "menu_items", "item_options", "site_settings"];
-
-console.log("\n== 3. Static-site tables (these must work) ==");
+console.log("\n== 3. Public tables used by the website ==");
 const results = [];
-for (const { table, order } of siteTables) {
-  const result = await probe(table, `rest/v1/${table}?select=*&order=${order}.asc&limit=1`);
+for (const { table, path, filter } of siteTables) {
+  const query = filter ? path + "&" + filter : path;
+  const result = await probe(table, query);
   const rows = Array.isArray(result.body) ? result.body.length : 0;
   results.push({ table, ...result, rows });
   if (result.status !== 200) problems.push(`${table}: HTTP ${result.status}`);
-  else if (rows === 0) problems.push(`${table}: reachable but empty (no rows)`);
+  else if (rows === 0) problems.push(`${table}: reachable but has no available rows`);
 }
 
-console.log("\n== 4. Backend-only tables (not queried by the static site) ==");
-for (const table of backendTables) {
-  await probe(`${table} (backend-only)`, `rest/v1/${table}?select=*&limit=1`);
+console.log("\n== 4. Protected table (anon MUST be denied) ==");
+const orders = await probe("orders (anon)", "rest/v1/orders?select=id&limit=1");
+if (orders.status === 200 && Array.isArray(orders.body) && orders.body.length > 0) {
+  problems.push("orders: anonymous visitors can read real order rows — check RLS immediately.");
 }
 
 console.log("\n== Summary ==");
@@ -119,7 +121,7 @@ console.table(
 );
 
 if (!problems.length) {
-  console.log("PASS: the site can load live content from Supabase.");
+  console.log("PASS: the site can load live content from Supabase and orders are protected.");
   process.exit(0);
 }
 
@@ -127,9 +129,9 @@ console.error("FAIL: the site will fall back to js/*-data.js.");
 for (const problem of problems) console.error(`- ${problem}`);
 console.error(
   "\nError guide:\n" +
-    "  PGRST205 = table missing from PostgREST's schema cache → apply supabase/setup.sql.\n" +
-    "  42501    = table exists but anon lacks SELECT → check GRANT SELECT in setup.sql.\n" +
+    "  PGRST205 = table missing from PostgREST's schema cache → apply the migration.\n" +
+    "  42501    = RLS/client privilege problem → check supabase/migrations/.\n" +
     "  401      = invalid key → regenerate js/supabase-config.js from .env.local.\n" +
-    "  200 + [] = table exists but is empty → re-run the seed part of setup.sql.",
+    "  200 + [] = table reachable but empty → re-run the seed (npm run db:seed:live).",
 );
 process.exit(1);

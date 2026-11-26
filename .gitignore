@@ -9,14 +9,19 @@ server/.env
 server/.env.*
 !server/.env.example
 
-# Dependencies / builds
+# Dependencies / builds (any location, including _archive/)
 node_modules/
-client/node_modules/
-server/node_modules/
-client/.next/
-server/dist/
+.next/
 dist/
 build/
+*.tsbuildinfo
+
+# Supabase local state
+supabase/.temp/
+.supabase/
+
+# Vercel
+.vercel/
 
 # OS / logs
 .DS_Store

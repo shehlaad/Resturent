@@ -568,7 +568,6 @@
 (function () {
   "use strict";
 
-  var STORAGE_KEY = "aureliaContactMessages";
   var SUCCESS_MESSAGE = "Thank you, we'll reply within 24 hours";
 
   function getConfig() {
@@ -678,11 +677,14 @@
       "&body=" + encodeURIComponent(body);
   }
 
+  var contactSubmitting = false;
+
   function submitContactForm(data) {
     var form = document.getElementById("contactForm");
     var status = document.getElementById("formStatus");
     var submitButton = document.getElementById("contactSubmit");
     if (!form || !status || !submitButton) return;
+    if (contactSubmitting) return;
     var config = getConfig();
 
     if (data.get("website")) {
@@ -712,8 +714,8 @@
       { id: "contactPhoneField", errorId: "contactPhoneError", name: "phone",
         validate: function (value) {
           if (!value.trim()) return "";
-          var digits = value.replace(/[^\d]/g, "");
-          return digits.length >= 7 && digits.length <= 15 ? "" : "Please enter a valid phone number or leave this blank.";
+          return window.Aurelia && window.Aurelia.isPakistaniPhone(value)
+            ? "" : "Use a Pakistani number like 03XX XXXXXXX, or leave this blank.";
         } },
       { id: "contactSubject", errorId: "contactSubjectError", name: "subject",
         validate: function (value) { return value ? "" : "Please choose a subject."; } },
@@ -760,32 +762,52 @@
 
     status.textContent = "Sending your message…";
     status.className = "form-status";
+    contactSubmitting = true;
     submitButton.disabled = true;
     submitButton.setAttribute("aria-busy", "true");
     submitButton.innerHTML = '<span class="spinner" aria-hidden="true"></span><span>Sending…</span>';
 
-    window.setTimeout(function () {
-      var saved = [];
-      try {
-        var stored = window.localStorage.getItem(STORAGE_KEY);
-        saved = stored ? JSON.parse(stored) : [];
-        if (!Array.isArray(saved)) saved = [];
-      } catch (error) {
-        saved = [];
-      }
-      saved.push(payload);
+    function restoreButton() {
+      contactSubmitting = false;
+      submitButton.disabled = false;
+      submitButton.removeAttribute("aria-busy");
+      submitButton.textContent = "Send message";
+    }
 
-      try {
-        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
-      } catch (error) {
-        submitButton.disabled = false;
-        submitButton.removeAttribute("aria-busy");
-        submitButton.textContent = "Send message";
-        status.textContent = "We couldn't save your message right now. Please try again or email us directly.";
-        status.className = "form-status is-error";
-        return;
-      }
+    var helper = window.AureliaSupabase;
+    if (!helper || typeof helper.whenReady !== "function" || !helper.isConfigured()) {
+      restoreButton();
+      status.textContent = "We couldn't send your message right now. Please email us directly.";
+      status.className = "form-status is-error";
+      var direct = document.createElement("a");
+      direct.href = buildMailto(config, payload.fullName, payload.subject, payload.message);
+      direct.textContent = "Email us instead →";
+      direct.className = "text-link";
+      status.appendChild(direct);
+      return;
+    }
 
+    /* All phone numbers are stored in one canonical format: 923XXXXXXXXX. */
+    var A = window.Aurelia;
+    var normalizedPhone = A && typeof A.normalizePakistaniPhone === "function"
+      ? A.normalizePakistaniPhone(payload.phone)
+      : payload.phone;
+    var dbPayload = {
+      name: payload.fullName,
+      email: payload.email,
+      phone: normalizedPhone,
+      subject: payload.subject,
+      message: payload.message
+    };
+
+    helper.whenReady().then(function (client) {
+      return helper.withTimeout(
+        client.from("contact_messages").insert(dbPayload).select("id"),
+        "contact_messages", 12000
+      );
+    }).then(function (result) {
+      if (result.error) throw result.error;
+      restoreButton();
       form.reset();
       rules.forEach(clearError);
       status.textContent = "";
@@ -796,10 +818,17 @@
       fallback.textContent = "Send it by email instead →";
       fallback.className = "text-link";
       status.appendChild(fallback);
-      submitButton.disabled = false;
-      submitButton.removeAttribute("aria-busy");
-      submitButton.textContent = "Send message";
-    }, 650);
+    }).catch(function (error) {
+      console.error("[AURELIA][Contact] insert failed:", error);
+      restoreButton();
+      status.textContent = helper.friendlyError(error) + " You can also ";
+      status.className = "form-status is-error";
+      var fallback = document.createElement("a");
+      fallback.href = buildMailto(config, payload.fullName, payload.subject, payload.message);
+      fallback.textContent = "email us directly →";
+      fallback.className = "text-link";
+      status.appendChild(fallback);
+    });
   }
 
   window.submitContactForm = submitContactForm;

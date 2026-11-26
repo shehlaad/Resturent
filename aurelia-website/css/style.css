@@ -502,6 +502,48 @@ section[id], [id="main"] { scroll-margin-top: calc(var(--header-height) + 16px);
   .dish-actions .btn-whatsapp .wa-label-short { display: inline; }
 }
 
+/* Menu-page dish cards only: keep the three actions inside the card. */
+.menu-dish-grid .dish-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  width: 100%;
+  box-sizing: border-box;
+}
+.menu-dish-grid .dish-actions > .dish-action-add,
+.menu-dish-grid .dish-actions > .dish-action-quick,
+.menu-dish-grid .dish-actions > .dish-action-wa.btn-whatsapp {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 14px;
+  height: 46px;
+  white-space: nowrap;
+  font-size: 14px;
+  overflow: visible;
+}
+.menu-dish-grid .dish-actions .dish-action-wa { grid-column: 1 / -1; }
+.menu-dish-grid .dish-actions .btn-icon,
+.menu-dish-grid .dish-actions .wa-icon {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+  margin: 0;
+  position: static;
+}
+/* Stack when each menu card is narrower than ~300px (desktop 3-column
+   layout) and on very small screens, instead of clipping the labels. */
+@media (min-width: 1024px), (max-width: 360px) {
+  .menu-dish-grid .dish-actions { grid-template-columns: 1fr; }
+  .menu-dish-grid .dish-actions .dish-action-add,
+  .menu-dish-grid .dish-actions .dish-action-quick,
+  .menu-dish-grid .dish-actions .dish-action-wa { grid-column: auto; }
+}
+
 /* --------------------------------------------------------------------------
    9. Header and navigation (mobile first)
    -------------------------------------------------------------------------- */
@@ -1107,6 +1149,8 @@ section[id], [id="main"] { scroll-margin-top: calc(var(--header-height) + 16px);
 }
 .summary-row { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; font-size: .9rem; color: var(--text-muted); }
 .summary-row.total { margin-top: 10px; padding-top: 14px; border-top: 1px solid var(--border); color: var(--text); font-size: 1.15rem; font-weight: 700; }
+.checkout-line img { width: 56px; height: 56px; object-fit: cover; border-radius: var(--radius-sm); flex: none; background: var(--surface-2); }
+.checkout-line span:nth-child(2) { flex: 1; min-width: 0; }
 .coupon-row { display: flex; gap: 8px; margin: 14px 0; }
 .coupon-row .input { min-height: 42px; }
 
@@ -1115,6 +1159,56 @@ section[id], [id="main"] { scroll-margin-top: calc(var(--header-height) + 16px);
 .qty button:hover { background: var(--border-soft); }
 .qty button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 .qty span { min-width: 24px; text-align: center; font-weight: 700; }
+
+/* Quantity stepper: - [typable number] + with a live screen-reader update. */
+.qty-stepper input[name="qty"] {
+  width: 46px;
+  min-height: 36px;
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font-weight: 700;
+  text-align: center;
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+.qty-stepper input[name="qty"]::-webkit-outer-spin-button,
+.qty-stepper input[name="qty"]::-webkit-inner-spin-button { appearance: none; margin: 0; }
+.qty-stepper input[name="qty"]:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+.qty-stepper button { flex: none; border: 0; background: transparent; cursor: pointer; }
+.qty-stepper button:disabled { opacity: .4; cursor: not-allowed; }
+.qty-stepper-label { display: block; font-size: .74rem; color: var(--text-muted); margin-bottom: 6px; }
+.qty-stepper { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--border); border-radius: var(--radius-pill); padding: 4px 8px; background: rgba(201,162,77,.03); }
+.dish-actions > .qty-stepper { grid-column: 1 / -1; justify-self: center; }
+.cart-line-actions > .qty-stepper, .mini-cart-line-foot > .qty-stepper { justify-self: start; }
+
+/* Dish photo frames: fixed ratio, rounded corners and a gold skeleton while
+   the lazy-loaded Supabase Storage photo arrives. */
+@keyframes aureliaDishShimmer {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+.dish-media,
+img.dish-photo {
+  background-color: #16120E;
+  background-image: linear-gradient(110deg, rgba(201,162,77,.06) 8%, rgba(201,162,77,.18) 18%, rgba(201,162,77,.06) 33%);
+  background-size: 200% 100%;
+  animation: aureliaDishShimmer 1.6s linear infinite;
+}
+.dish-media { position: relative; aspect-ratio: 4 / 3; overflow: hidden; border-radius: var(--radius-sm); }
+.dish-media img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.dish-media.is-image-loaded,
+img.dish-photo[data-image-loaded="true"],
+img.dish-photo[data-fallback-shown="true"] {
+  animation: none;
+  background-image: none;
+  background-color: var(--surface-2);
+}
+@media (prefers-reduced-motion: reduce) {
+  .dish-media, img.dish-photo { animation: none; }
+}
 
 /* Skeleton */
 .skeleton { border-radius: var(--radius-sm); background: linear-gradient(90deg, var(--surface-2) 25%, var(--border-soft) 50%, var(--surface-2) 75%); background-size: 200% 100%; }

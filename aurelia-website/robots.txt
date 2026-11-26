@@ -1,0 +1,3 @@
+User-agent: *
+Disallow: /owners-portal/
+Disallow: /admin/

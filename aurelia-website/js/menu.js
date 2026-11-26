@@ -127,10 +127,11 @@
     title.textContent = item.name;
     body.innerHTML = "" +
       '<div class="grid" style="grid-template-columns:1fr;gap:24px" id="quickGrid">' +
-        '<div class="media media-4x3"><img src="' + A.escapeHtml(item.image) + '" alt="' + A.escapeHtml(A.dishAlt(item)) +
+        '<div class="media media-4x3 dish-media"><img class="dish-photo" src="' + A.escapeHtml(A.imageSrc(item)) + '" alt="' + A.escapeHtml(A.dishAlt(item)) +
           '" loading="lazy" width="800" height="600" data-fallback-name="' + A.escapeHtml(item.name) + '"></div>' +
         "<div>" +
-          '<div class="dish-badges">' + badges(item) + '<span class="badge">★ ' + item.rating + "</span></div>" +
+          '<div class="dish-badges">' + badges(item) +
+            (Number(item.reviews) > 0 ? '<span class="badge">★ ' + item.rating + "</span>" : "") + "</div>" +
           '<p class="body-copy mt-sm">' + A.escapeHtml(item.description) + "</p>" +
           (source ? '<p class="dish-source"><span class="dish-source-label">Sourced from</span> <a class="dish-source-link" href="quality-sourcing.html?source=' + encodeURIComponent(item.sourceId) + '">' + A.escapeHtml(source) + "</a></p>" : "") +
           '<dl class="nutrition-list mt-md">' +
@@ -144,7 +145,8 @@
           "<h4 class=\"mt-md\">Ingredients</h4><p class=\"form-note\">" + item.ingredients.map(A.escapeHtml).join(", ") + "</p>" +
           '<div class="flex items-center justify-between gap-md mt-lg">' +
             '<strong class="price" style="font-size:1.5rem">' + A.formatPrice(item.price) + "</strong>" +
-            '<div class="flex flex-wrap gap-sm">' +
+            '<div class="flex flex-wrap items-center gap-sm">' +
+              UI.quantityControl(item, { A: A, annotate: false }) +
               '<button class="btn btn-gold" type="button" data-add-to-cart="' + A.escapeHtml(item.id) + '">Add to bag</button>' +
               '<button class="btn btn-whatsapp btn-sm" type="button" data-whatsapp-item="' + A.escapeHtml(item.id) + '">' +
                 "<svg class='wa-icon' viewBox='0 0 24 24' aria-hidden='true'><path d='M12.04 2C6.5 2 2.1 6.4 2.1 11.94c0 1.75.46 3.46 1.34 4.96L2 22l5.25-1.38c1.5.78 3.17 1.19 4.79 1.19 5.54 0 10.04-4.4 10.04-9.94C22.08 6.4 17.58 2 12.04 2Zm5.83 14.09c-.25.69-1.44 1.32-1.99 1.4-.53.08-1.06.12-1.72-.11-.4-.15-.91-.3-1.56-.58-2.75-1.19-4.54-3.95-4.67-4.14-.13-.19-1.11-1.48-1.11-2.83 0-1.34.7-2 .95-2.27.25-.27.55-.34.73-.34.19 0 .37 0 .53.01.17.01.4-.06.62.48.23.55.79 1.92.86 2.06.07.14.12.3.02.49-.1.19-.14.28-.28.43-.14.15-.29.34-.42.45-.14.14-.28.29-.12.57.16.28.72 1.19 1.55 1.93 1.06.95 1.96 1.24 2.24 1.38.28.14.44.12.6-.07.17-.19.68-.79.86-1.06.18-.27.36-.22.61-.13.25.08 1.6.75 1.87.89.27.13.45.2.52.31.07.1.07.6-.18 1.29Z'/></svg>" +

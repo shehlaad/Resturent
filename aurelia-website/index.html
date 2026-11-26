@@ -29,7 +29,7 @@
   <script src="js/main.js" defer></script>
   <script src="js/menu-data.js" defer></script>
   <script src="js/cart.js" defer></script>
-  <script src="js/supabase-bootstrap.js" defer data-supabase-tables="dishes"></script>
+  <script src="js/supabase-bootstrap.js" defer data-supabase-tables="categories,menu_items"></script>
   <style>
     /* ---- index.html page-specific styles ---- */
     body { animation: fadeIn .5s ease both; }
@@ -483,9 +483,13 @@
       var title = document.getElementById("quickViewTitle");
       if (!A || !M || !body) return;
 
+      var liveItems = (M.items || []).slice();
+      var featured = liveItems.filter(function (dish) { return dish.featured; });
+
       function badgeHtml(label) {
         var map = {
           popular: ["badge-popular", "Most loved"],
+          chef: ["badge-chef", "Chef's Pick"],
           new: ["badge-new", "New"],
           veg: ["badge-veg", "Vegetarian"],
           spicy: ["badge-spicy", "Spicy"],
@@ -503,21 +507,25 @@
       }
 
       /* Hero floating card is driven by the same menu record as the dishes. */
-      var heroDish = M.find("aurelia-signature");
+      var heroDish = featured[0] || liveItems[0];
       if (heroDish) {
         var heroName = document.getElementById("heroDishName");
         var heroPrice = document.getElementById("heroDishPrice");
         var heroRating = document.getElementById("heroDishRating");
         if (heroName) heroName.textContent = heroDish.name;
         if (heroPrice) heroPrice.textContent = A.formatPrice(heroDish.price);
-        if (heroRating) heroRating.textContent = "★ " + heroDish.rating + " (" + heroDish.reviews + ")";
+        if (heroRating) {
+          heroRating.textContent = Number(heroDish.reviews) > 0
+            ? "★ " + heroDish.rating + " (" + heroDish.reviews + ")"
+            : "Fresh from the kitchen";
+        }
       }
 
-      /* Signature dishes come from the single menu-data source. */
+      /* Signature dishes come from the live menu (flagged in Supabase), with
+         the cached list used only when Supabase is unavailable. */
       if (signatureGrid) {
         signatureGrid.innerHTML = "";
-        ["aurelia-signature", "royal-tandoori", "dark-choco"].forEach(function (id) {
-          var item = M.find(id);
+        (featured.length ? featured : liveItems).slice(0, 3).forEach(function (item) {
           if (!item) return;
           signatureGrid.insertAdjacentHTML("beforeend",
             '<article class="card dish-card" data-tilt data-item-id="' + A.escapeHtml(item.id) + '">' +
@@ -548,8 +556,10 @@
         recSlides.forEach(function (slide, i) {
           var rec = recs[i];
           if (!rec) return;
-          var item = M.find(rec.id) || rec.dish;
+          var editorial = M.find(rec.id);
+          var item = editorial || liveItems[i] || rec.dish;
           if (!item) return;
+          var quote = editorial ? rec.quote : (item.description || rec.quote);
           var id = A.escapeHtml(item.id || rec.id);
           var name = A.escapeHtml(item.name);
           slide.innerHTML =
@@ -566,7 +576,7 @@
             '</article>' +
             '<div class="chef-note">' +
               '<p class="eyebrow">Chef Meera says</p>' +
-              '<blockquote>“' + A.escapeHtml(rec.quote) + '”</blockquote>' +
+              '<blockquote>“' + A.escapeHtml(quote) + '”</blockquote>' +
               '<cite>' + A.escapeHtml(rec.chef) + ' · ' + A.escapeHtml(rec.title) + '</cite>' +
               '<a class="text-link mt-md" href="item-details.html?id=' + encodeURIComponent(rec.id) + '">Meet the dish →</a>' +
             '</div>';
@@ -594,7 +604,7 @@
             '<div>' +
               '<div class="dish-badges">' +
                 (item.badges || []).map(badgeHtml).join('') +
-                '<span class="badge">★ ' + item.rating + ' (' + item.reviews + ')</span>' +
+                (Number(item.reviews) > 0 ? '<span class="badge">★ ' + item.rating + ' (' + item.reviews + ')</span>' : '') +
               '</div>' +
               '<p class="body-copy mt-sm">' + A.escapeHtml(item.description) + '</p>' +
               '<p class="form-note mt-sm">' + item.calories + ' kcal · ' + A.escapeHtml(item.prep) + ' · ' + A.escapeHtml(item.category) + '</p>' +
@@ -620,10 +630,21 @@
     }
 
     document.addEventListener("DOMContentLoaded", function () {
-      if (window.AureliaSupabase && typeof window.AureliaSupabase.onDataReady === "function") {
-        window.AureliaSupabase.onDataReady(render);
-      } else {
+      var dataEventSeen = false;
+      /* Listen for EVERY data-ready event, not just the first one. If the
+         network is slow and the 12s safety render already showed cached
+         dishes, a later successful Supabase load still replaces them. */
+      document.addEventListener("aurelia:data-ready", function () {
+        dataEventSeen = true;
         render();
+      });
+      if (window.AURELIA_DATA_READY_SOURCE) {
+        dataEventSeen = true;
+        render();
+      } else {
+        window.setTimeout(function () {
+          if (!dataEventSeen) render();
+        }, 12000);
       }
     });
   })();

@@ -28,9 +28,13 @@
   <script src="js/main.js" defer></script>
   <script src="js/menu-data.js" defer></script>
   <script src="js/cart.js" defer></script>
+  <script id="aurelia-whatsapp-module" src="js/whatsapp-order.js" defer></script>
   <script src="js/checkout.js" defer></script>
   <style>
     body { animation: fadeIn .5s ease both; }
+    .btn-spinner { display:inline-block; width:15px; height:15px; margin-right:9px; vertical-align:-2px; border:2px solid currentColor; border-right-color:transparent; border-radius:50%; animation:aurelia-btn-spin .7s linear infinite; }
+    @keyframes aurelia-btn-spin { to { transform:rotate(360deg); } }
+    button[aria-busy="true"] { cursor:progress; opacity:.82; }
     .checkout-layout { display:grid; grid-template-columns:1fr; gap:32px; align-items:start; }
     @media (min-width:960px) { .checkout-layout { grid-template-columns:1fr 360px; } }
     .choice-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; }
@@ -43,6 +47,9 @@
     .checkout-panel h2 { font-size:1.25rem; margin-bottom:18px; font-family:var(--font-body); font-weight:700; letter-spacing:0; }
     .checkout-summary { position:sticky; top:calc(var(--header-h) + 24px); padding:26px; border:1px solid var(--border); border-radius:var(--radius); background:var(--surface); }
     .checkout-lines { max-height:260px; overflow-y:auto; }
+    .form-status { min-height:1.4em; margin-top:12px; font-size:.88rem; font-weight:600; }
+    .form-status.is-error { color:#E2745D; }
+    .submit-btn[aria-busy="true"] { cursor:wait; opacity:.8; }
   </style>
 </head>
 <body>
@@ -136,12 +143,13 @@
           <aside aria-label="Order summary">
             <div class="checkout-summary">
               <div id="checkoutSummary"></div>
-              <button class="btn btn-whatsapp btn-block btn-lg mt-lg" id="checkoutWhatsappButton" type="button">
+              <button class="btn btn-whatsapp btn-block btn-lg mt-lg" type="submit">
                 <svg class="wa-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.04 2C6.5 2 2.1 6.4 2.1 11.94c0 1.75.46 3.46 1.34 4.96L2 22l5.25-1.38c1.5.78 3.17 1.19 4.79 1.19 5.54 0 10.04-4.4 10.04-9.94C22.08 6.4 17.58 2 12.04 2Zm5.83 14.09c-.25.69-1.44 1.32-1.99 1.4-.53.08-1.06.12-1.72-.11-.4-.15-.91-.3-1.56-.58-2.75-1.19-4.54-3.95-4.67-4.14-.13-.19-1.11-1.48-1.11-2.83 0-1.34.7-2 .95-2.27.25-.27.55-.34.73-.34.19 0 .37 0 .53.01.17.01.4-.06.62.48.23.55.79 1.92.86 2.06.07.14.12.3.02.49-.1.19-.14.28-.28.43-.14.15-.29.34-.42.45-.14.14-.28.29-.12.57.16.28.72 1.19 1.55 1.93 1.06.95 1.96 1.24 2.24 1.38.28.14.44.12.6-.07.17-.19.68-.79.86-1.06.18-.27.36-.22.61-.13.25.08 1.6.75 1.87.89.27.13.45.2.52.31.07.1.07.6-.18 1.29Z"/></svg>
-                Order on WhatsApp
+                Place order on WhatsApp
               </button>
-              <button class="btn btn-gold btn-block mt-sm" type="submit">Place order</button>
-              <p class="form-note mt-sm text-center">Your order opens in WhatsApp for final confirmation. By placing an order you agree to our <a class="text-link" href="terms.html">Terms</a>.</p>
+              <button class="btn btn-gold btn-block mt-sm submit-btn" type="submit">Place order</button>
+              <p class="form-status" id="checkoutStatus" role="status" aria-live="polite" aria-atomic="true"></p>
+              <p class="form-note mt-sm text-center">Your order is saved, then opens in WhatsApp for final confirmation. By placing an order you agree to our <a class="text-link" href="terms.html">Terms</a>.</p>
             </div>
           </aside>
         </div>

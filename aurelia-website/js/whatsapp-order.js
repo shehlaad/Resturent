@@ -1,9 +1,10 @@
 /* ==========================================================================
-   AURELIA — WHATSAPP ORDERING (frontend, no server required)
+   AURELIA — WHATSAPP ORDERING (Supabase first, WhatsApp second)
 
-   Reads the public restaurant settings from js/config.js. Builds the order
-   message, saves the order locally, opens wa.me, then hands off to the
-   existing order-success.html page. No tokens or server secrets live here.
+   Reads the public restaurant settings from js/config.js. Every customer
+   order path calls the create_order RPC first, then builds the WhatsApp
+   message from the REAL order_no and server-confirmed totals, opens wa.me
+   and hands off to order-success.html. No tokens or secrets live here.
    ========================================================================== */
 
 (function () {
@@ -14,6 +15,10 @@
   var A = win.Aurelia || {};
   var config = win.AURELIA_CONFIG || {};
   var contact = config.contact || {};
+
+  /* Emoji constants keep WhatsApp copy consistent. The image marker is only
+     printed when the dish has a real public photo. */
+  var E = { image: "\uD83D\uDDBC\uFE0F" };
 
   var WA_NUMBER = String(config.whatsappNumber || contact.whatsapp || "");
   var CURRENCY = String(config.currencySymbol || "Rs.");
@@ -28,6 +33,7 @@
   var lastTrigger = null;
   var directItems = [];
   var directBaseTotals = null;
+  var placing = false;
 
   /* --------------------------------------------------------------------- */
   /* Storage helpers                                                        */
@@ -89,12 +95,28 @@
 
   function absoluteImageUrl(path) {
     var value = String(path || "").trim();
-    if (!value) return "";
-    if (/^(https?:)?\/\//i.test(value) || /^data:/i.test(value)) return value;
+    if (!value || /^(data|blob):/i.test(value)) return "";
+    if (/^(https?:)?\/\//i.test(value)) return value;
     var base = BASE_URL.replace(/\/+$/, "");
     if (!base) return value;
     if (value.charAt(0) === "/") return base + value;
     return base + "/" + value.replace(/^\.\//, "");
+  }
+
+  /* Best-effort social preview: the first real dish photo from an order. */
+  function firstOrderImage(order) {
+    var items = (order && order.items) || [];
+    for (var i = 0; i < items.length; i += 1) {
+      var image = absoluteImageUrl(items[i] && items[i].image);
+      if (image) return image;
+    }
+    return "";
+  }
+
+  function setOgImage(url) {
+    if (!doc || !url || !/^https?:\/\//i.test(url)) return;
+    var meta = doc.querySelector('meta[property="og:image"]');
+    if (meta) meta.setAttribute("content", url);
   }
 
   function normalizePhone(value) {
@@ -102,7 +124,8 @@
     if (digits.length === 14 && digits.slice(0, 4) === "0092") digits = "0" + digits.slice(4);
     if (digits.length === 12 && digits.slice(0, 2) === "92") digits = "0" + digits.slice(2);
     if (!/^03\d{9}$/.test(digits)) return "";
-    return digits;
+    /* One canonical stored format everywhere: 923XXXXXXXXX. */
+    return "92" + digits.slice(1);
   }
 
   function cleanText(value) {
@@ -244,7 +267,9 @@
         lines.push("   Qty: " + qty + " x " + money(unit) + " = " + money(lineTotal));
         if (cleanText(line.note)) lines.push("   Note: " + cleanText(line.note));
         var image = absoluteImageUrl(line.image);
-        lines.push("   🖼️ " + (image || "Image unavailable"));
+        /* Real public photos only. Branded SVG placeholders are for the site,
+           never for the kitchen's WhatsApp message. */
+        if (image) lines.push("   " + E.image + " " + image);
         lines.push("");
       });
     }
@@ -305,7 +330,7 @@
     (doc.head || doc.documentElement).appendChild(link);
   }
 
-  function setButtonLoading(button, loading) {
+  function setButtonLoading(button, loading, label) {
     if (!button) return;
     if (loading) {
       if (button.dataset.loading === "true") return;
@@ -313,9 +338,10 @@
       button.classList.add("is-loading");
       if (!button.dataset.originalHtml) button.dataset.originalHtml = button.innerHTML;
       var isFloat = button.classList.contains("wa-float");
+      var text = label || "Opening WhatsApp...";
       button.innerHTML = isFloat
         ? '<span class="wa-spinner" aria-hidden="true"></span>'
-        : '<span class="wa-spinner" aria-hidden="true"></span><span>Opening WhatsApp...</span>';
+        : '<span class="wa-spinner" aria-hidden="true"></span><span>' + escapeHtml(text) + '</span>';
       if (button.disabled !== undefined && button.tagName !== "A") button.disabled = true;
       button.setAttribute("aria-busy", "true");
     } else {
@@ -431,7 +457,10 @@
     if (!modal || !modalBody) return;
     lastTrigger = doc.activeElement;
     currentConfirm = onConfirm;
-    modalBody.innerHTML = html;
+    /* One persistent in-modal message for RPC/network failures. It sits below
+       the form and never replaces the customer's typed details. */
+    modalBody.innerHTML = html +
+      '<p class="wa-error wa-form-error" id="waFormError" role="alert" hidden></p>';
     modal.hidden = false;
     modal.classList.add("is-open");
     doc.body.classList.add("modal-open");
@@ -442,8 +471,8 @@
     else if (confirmButton) confirmButton.focus();
   }
 
-  function closeModal() {
-    if (!modal) return;
+  function closeModal(force) {
+    if (!modal || (placing && force !== true)) return;
     modal.classList.remove("is-open");
     modal.hidden = true;
     doc.body.classList.remove("modal-open");
@@ -466,6 +495,17 @@
     if (field) field.textContent = message || "";
   }
 
+  function setModalError(message) {
+    var box = doc.getElementById("waFormError");
+    if (!box) return;
+    box.textContent = message || "";
+    box.hidden = !message;
+  }
+
+  function clearModalError() {
+    setModalError("");
+  }
+
   function syncAddressVisibility() {
     var wrap = doc.getElementById("waAddressWrap");
     if (!wrap) return;
@@ -474,7 +514,10 @@
 
   function summaryHtml(items, totals) {
     var lines = (items || []).map(function (line) {
-      return '<div class="summary-row"><span>' + escapeHtml(line.name) + ' × ' + (Number(line.qty) || 0) +
+      var photo = A.imageSrc ? A.imageSrc(line.image, line.name) : (line.image || "");
+      return '<div class="summary-row wa-line"><img class="dish-photo" src="' + escapeHtml(photo) +
+        '" alt="' + escapeHtml(line.name) + '" width="44" height="44" loading="lazy" style="width:44px;height:44px;object-fit:cover;border-radius:10px;flex:none">' +
+        '<span style="flex:1;min-width:0">' + escapeHtml(line.name) + ' × ' + (Number(line.qty) || 0) +
         '</span><span>' + money((Number(line.unitPrice) || 0) * (Number(line.qty) || 0)) + '</span></div>';
     }).join("");
     return '' +
@@ -511,6 +554,185 @@
     return { ok: Object.keys(errors).length === 0, errors: errors };
   }
 
+  /* --------------------------------------------------------------------- */
+  /* Supabase create_order — the ONLY way a customer order is persisted      */
+  /* --------------------------------------------------------------------- */
+
+  function apiOrderType(type) {
+    var lower = String(type || "delivery").toLowerCase();
+    if (lower === "dine-in" || lower === "dine_in") return "dine_in";
+    if (lower === "takeaway" || lower === "pickup") return "takeaway";
+    return "delivery";
+  }
+
+  function displayOrderType(type) {
+    var lower = String(type || "delivery").toLowerCase();
+    if (lower === "dine-in" || lower === "dine_in") return "Dine-in";
+    if (lower === "takeaway" || lower === "pickup") return "Takeaway";
+    return "Delivery";
+  }
+
+  function number(value_) {
+    var parsed = Number(value_);
+    return isFinite(parsed) ? parsed : 0;
+  }
+
+  function currentCoupon() {
+    if (A.cart && typeof A.cart.coupon === "function") return cleanText(A.cart.coupon());
+    return "";
+  }
+
+  function resolvedCoupon(coupon) {
+    return coupon === undefined || coupon === null ? currentCoupon() : cleanText(coupon);
+  }
+
+  /* Exactly the payload shape used by checkout.html. Prices are recalculated
+     by the RPC from menu_items; the browser sends ids and quantities only. */
+  function buildRpcPayload(items, customer, coupon) {
+    var type = apiOrderType(customer && customer.type);
+    var phone = normalizePhone(customer && customer.phone) || cleanText(customer && customer.phone);
+    if (!phone) throw new Error("Use a Pakistani number like 03XX XXXXXXX.");
+
+    var lines = (items || []).map(function (line) {
+      var id = String((line && (line.id || line.menu_item_id)) || "");
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
+        throw new Error("Your bag has an old item. Please clear it and add dishes from the menu again.");
+      }
+      var qty = Number(line.qty != null ? line.qty : line.quantity);
+      if (!isFinite(qty) || qty < 1 || qty > 20) {
+        throw new Error("Please use a quantity between 1 and 20 for each dish.");
+      }
+      return { menu_item_id: id, quantity: Math.floor(qty) };
+    });
+    if (!lines.length) throw new Error("Add a dish before ordering on WhatsApp.");
+
+    var code = resolvedCoupon(coupon);
+    var notes = cleanText(customer && customer.note);
+    /* orders has no coupon_code column; the owner dashboard reads the real
+       code back out of notes, exactly as checkout.js does. */
+    if (code) notes = (notes ? notes + " · " : "") + "Coupon: " + code;
+
+    return {
+      customer_name: cleanText(customer && customer.name),
+      customer_phone: phone,
+      order_type: type,
+      address: type === "delivery" ? cleanText(customer && customer.address) : "",
+      notes: notes,
+      payment_method: "cod",
+      coupon_code: code,
+      source: "whatsapp",
+      items: lines
+    };
+  }
+
+  /* Turn the RPC reply into the local order used by the message and success
+     page. order_no and every total come from the database, never the cart. */
+  function serverOrder(result, customer, items, coupon) {
+    var menu = win.AureliaMenu || {};
+    var type = displayOrderType(customer && customer.type);
+    var lines = (items || []).map(function (line) {
+      var live = menu && typeof menu.find === "function" ? menu.find(line.id) : null;
+      var rawImage = live ? (live.image || "") : (line.image || "");
+      var realImage = A.hasRealImage ? A.hasRealImage(rawImage) : Boolean(absoluteImageUrl(rawImage));
+      return {
+        key: line.key,
+        id: line.id,
+        name: live ? live.name : (line.name || "Dish"),
+        unitPrice: live ? number(live.price) : number(line.unitPrice),
+        qty: number(line.qty != null ? line.qty : line.quantity),
+        size: line.size || "Regular",
+        addons: line.addons || [],
+        note: line.note || "",
+        image: realImage ? rawImage : "",
+        category: live ? live.category : line.category
+      };
+    });
+
+    return {
+      id: result.order_no,
+      order_no: result.order_no,
+      placedAt: new Date().toISOString(),
+      type: type,
+      status: "Confirmed",
+      channel: "whatsapp",
+      source: "whatsapp",
+      items: lines,
+      totals: {
+        subtotal: number(result.subtotal),
+        discount: number(result.discount),
+        coupon: resolvedCoupon(coupon),
+        tax: number(result.tax),
+        delivery: number(result.delivery_fee),
+        total: number(result.total)
+      },
+      customer: {
+        name: cleanText(customer && customer.name),
+        phone: normalizePhone(customer && customer.phone) || cleanText(customer && customer.phone),
+        email: cleanText(customer && customer.email),
+        address: apiOrderType(customer && customer.type) === "delivery" ? cleanText(customer && customer.address) : "",
+        city: cleanText(customer && customer.city),
+        pincode: cleanText(customer && customer.pincode),
+        note: cleanText(customer && customer.note)
+      },
+      payment: "Cash on delivery (COD)",
+      payment_method: "cod",
+      time: cleanText(customer && customer.time) || "ASAP",
+      eta: type === "Delivery" ? 35 : (type === "Takeaway" ? 20 : 25)
+    };
+  }
+
+  /* Save first. WhatsApp is opened only after create_order succeeds. */
+  function persistWhatsappOrder(details) {
+    if (placing) return;
+    var settings = details || {};
+    var items = settings.items || [];
+    if (!items.length) {
+      setModalError("Add a dish before ordering on WhatsApp.");
+      return;
+    }
+
+    var helper = win.AureliaSupabase;
+    if (!helper || typeof helper.whenReady !== "function" || !helper.isConfigured()) {
+      setModalError("Ordering is unavailable right now. Please try again in a moment.");
+      return;
+    }
+
+    var payload;
+    try {
+      payload = buildRpcPayload(items, settings.customer || {}, settings.coupon);
+    } catch (error) {
+      setModalError(error && error.message ? error.message : "Please check your details and try again.");
+      return;
+    }
+
+    placing = true;
+    clearModalError();
+    setButtonLoading(confirmButton, true, "Saving order...");
+
+    helper.whenReady().then(function (client) {
+      return helper.withTimeout(client.rpc("create_order", { payload: payload }), "create_order", 15000);
+    }).then(function (result) {
+      if (result && result.error) throw result.error;
+      var data = result && result.data;
+      if (typeof data === "string") data = JSON.parse(data);
+      if (Array.isArray(data)) data = data[0];
+      if (!data || !data.order_no || data.total === undefined) {
+        throw new Error("We could not confirm your order. Please try again.");
+      }
+
+      var order = serverOrder(data, settings.customer || {}, items, settings.coupon);
+      saveOrder(order);
+      openSavedOrder(order, settings.clearCart === true, "Opening WhatsApp...");
+    }).catch(function (error) {
+      console.error("[AURELIA][WhatsApp] create_order failed:", error);
+      setButtonLoading(confirmButton, false);
+      var message = helper.friendlyError ? helper.friendlyError(error)
+        : "We could not save your order. Please try again.";
+      setModalError(message);
+      placing = false;
+    });
+  }
+
   function customerFormHtml() {
     return '' +
       '<div class="wa-grid">' +
@@ -535,18 +757,36 @@
       '</div>';
   }
 
-  function finishOrder(order, clearCart) {
-    if (confirmButton && confirmButton.dataset.loading === "true") return;
-    setButtonLoading(confirmButton, true);
+  /* Used only for orders that are ALREADY in Supabase (checkout.html calls
+     create_order itself). It never writes to the database a second time. */
+  function openSavedOrder(order, clearCart, label) {
+    setButtonLoading(confirmButton, false);
+    setButtonLoading(confirmButton, true, label || "Opening WhatsApp...");
     win.setTimeout(function () {
-      sendOrderToWhatsApp(order);
+      var url = sendOrderToWhatsApp(order);
+      if (!url) {
+        setButtonLoading(confirmButton, false);
+        setModalError("WhatsApp is not configured. Please contact the restaurant.");
+        placing = false;
+        return;
+      }
       setButtonLoading(confirmButton, false);
-      closeModal();
+      placing = false;
+      closeModal(true);
       if (clearCart && A.cart && typeof A.cart.clear === "function") A.cart.clear();
       win.setTimeout(function () {
-        win.location.href = "order-success.html?id=" + encodeURIComponent(order.id);
+        var href = "order-success.html?id=" + encodeURIComponent(order.id);
+        var photo = firstOrderImage(order);
+        if (photo) href += "&img=" + encodeURIComponent(photo);
+        win.location.href = href;
       }, 200);
-    }, 1000);
+    }, 800);
+  }
+
+  function finishOrder(order, clearCart) {
+    if (placing) return;
+    placing = true;
+    openSavedOrder(order, clearCart, "Opening WhatsApp...");
   }
 
   function openDirectOrder(options) {
@@ -569,22 +809,27 @@
         address: formValue("waCustomerAddress"),
         note: formValue("waNotes")
       };
-      var totals = adjustedTotals(baseTotals, customer.type);
       var result = validateCustomer(customer);
       setError("waNameError", result.errors.name);
       setError("waPhoneError", result.errors.phone);
       setError("waAddressError", result.errors.address);
+      clearModalError();
 
       if (!result.ok) {
         var firstId = result.errors.name ? "waCustomerName" : (result.errors.phone ? "waCustomerPhone" : "waCustomerAddress");
         var first = doc.getElementById(firstId);
         if (first) first.focus();
-        toast("Please check the highlighted fields.", true);
+        setModalError("Please check the highlighted fields.");
         return;
       }
 
-      var order = createOrder(items, customer, totals, { payment: "Cash on Delivery" });
-      finishOrder(order, settings.clearCart === true);
+      /* Save in Supabase first. The cart is left untouched until this works. */
+      persistWhatsappOrder({
+        items: items,
+        customer: customer,
+        coupon: settings.clearCart === true ? currentCoupon() : "",
+        clearCart: settings.clearCart === true
+      });
     });
   }
 
@@ -699,12 +944,13 @@
 
       if (target.closest("#checkoutWhatsappButton")) {
         event.preventDefault();
-        if (!win.AureliaCheckout || typeof win.AureliaCheckout.prepareWhatsappOrder !== "function") {
+        /* Legacy hook (and any restored markup): never open WhatsApp from a
+           browser-only order. Checkout's own handler saves via create_order. */
+        if (!win.AureliaCheckout || typeof win.AureliaCheckout.placeOrder !== "function") {
           toast("Checkout is still loading. Try again in a moment.", true);
           return;
         }
-        var order = win.AureliaCheckout.prepareWhatsappOrder();
-        if (order) openCheckoutConfirmation(order);
+        win.AureliaCheckout.placeOrder();
       }
     });
   }
@@ -734,6 +980,8 @@
     for (var i = 0; i < orders.length; i += 1) {
       if (orders[i] && orders[i].id === id) { order = orders[i]; break; }
     }
+    setOgImage(firstOrderImage(order) || getQueryParam("img"));
+
     if (!order) return;
 
     var wrap = doc.getElementById("waSuccessWrap");
@@ -776,11 +1024,17 @@
     sendOrderToWhatsApp: sendOrderToWhatsApp,
     generateOrderNumber: generateOrderNumber,
     absoluteImageUrl: absoluteImageUrl,
+    firstOrderImage: firstOrderImage,
+    setOgImage: setOgImage,
+    E: E,
     normalizePhone: normalizePhone,
     validateCustomer: validateCustomer,
     calculateTotals: calculateTotals,
     createOrder: createOrder,
     saveOrder: saveOrder,
+    buildRpcPayload: buildRpcPayload,
+    serverOrder: serverOrder,
+    persistWhatsappOrder: persistWhatsappOrder,
     openDirectOrder: openDirectOrder,
     openCheckoutConfirmation: openCheckoutConfirmation,
     whatsappIcon: whatsappIcon

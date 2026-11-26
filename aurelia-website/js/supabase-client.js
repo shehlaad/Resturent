@@ -114,6 +114,39 @@
     return { url: url, anonKey: anonKey, isConfigured: isConfigured() };
   }
 
+  /* Shared guard for writes. A stuck request must never leave a form spinner
+     running forever, so every page call goes through this wrapper. */
+  function withTimeout(promise, label, milliseconds) {
+    var limit = Number(milliseconds) || 12000;
+    return new Promise(function (resolve, reject) {
+      var timer = window.setTimeout(function () {
+        reject(new Error(label + " request timed out. Please try again."));
+      }, limit);
+      promise.then(
+        function (value) { window.clearTimeout(timer); resolve(value); },
+        function (error) { window.clearTimeout(timer); reject(error); }
+      );
+    });
+  }
+
+  /* Server validation errors are safe to show. Everything else becomes a
+     calm, readable message instead of a raw Postgres/network error. */
+  function friendlyError(error) {
+    var message = error && error.message ? String(error.message) : String(error || "");
+    if (/timed out|timeout/i.test(message)) return "That took too long. Please try again.";
+    if (/failed to fetch|network|load failed|offline/i.test(message)) {
+      return "We couldn't reach the server. Check your connection and try again.";
+    }
+    if (/not available|no longer available/i.test(message)) {
+      return "One or more dishes are no longer available. Please refresh the menu and try again.";
+    }
+    if (/coupon/i.test(message)) return message;
+    if (/name|phone|address|quantity|order type|payment method|notes/i.test(message)) return message;
+    if (/closed right now/i.test(message)) return message;
+    if (/duplicate|already exists/i.test(message)) return "That looks like a duplicate request. Please check and try again.";
+    return "Something went wrong. Please try again in a moment.";
+  }
+
   /* Page scripts call this instead of guessing whether data replacement has
      finished. If no bootstrap is present, callbacks run immediately. */
   function onDataReady(callback) {
@@ -146,6 +179,8 @@
     whenReady: whenReady,
     missingMessage: missingMessage,
     onDataReady: onDataReady,
+    withTimeout: withTimeout,
+    friendlyError: friendlyError,
     CDN_URL: CDN_URL
   };
 

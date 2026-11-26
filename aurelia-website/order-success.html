@@ -20,6 +20,8 @@
   <link rel="stylesheet" href="css/animations.css">
   <link rel="preload" as="image" href="assets/images/hero-home.webp" fetchpriority="high">
   <script src="js/config.js" defer></script>
+  <script src="js/supabase-config.js" defer></script>
+  <script src="js/supabase-client.js" defer></script>
   <script src="js/contact-details.js" defer></script>
   <script src="js/main.js" defer></script>
   <script src="js/menu-data.js" defer></script>
@@ -34,6 +36,10 @@
     .success-meta div { padding:16px; border:1px solid var(--border-soft); border-radius:var(--radius-sm); }
     .success-meta small { display:block; font-size:.72rem; color:var(--text-muted); }
     .success-meta strong { display:block; margin-top:4px; font-size:1rem; }
+    .order-items { margin-top:26px; padding-top:18px; border-top:1px solid var(--border-soft); text-align:left; }
+    .order-items h3 { font-family:var(--font-body); font-size:.9rem; letter-spacing:.04em; margin-bottom:10px; }
+    .order-items .summary-row { display:flex; justify-content:space-between; gap:12px; padding:6px 0; font-size:.9rem; }
+    .order-items .summary-row.total { border-top:1px solid var(--border-soft); margin-top:8px; padding-top:12px; font-weight:700; }
   </style>
 </head>
 <body>
@@ -77,9 +83,10 @@
       <div class="success-meta">
         <div><small>Estimated time</small><strong id="successEta">35 minutes</strong></div>
         <div><small>Order type</small><strong id="successType">Delivery</strong></div>
-        <div><small>Total paid</small><strong id="successTotal">—</strong></div>
-        <div><small>Payment</small><strong id="successPayment">Card</strong></div>
+        <div><small>Order total</small><strong id="successTotal">—</strong></div>
+        <div><small>Payment</small><strong id="successPayment">Cash on delivery</strong></div>
       </div>
+      <div class="order-items" id="successItems" hidden></div>
       <div class="flex flex-wrap gap-sm mt-lg" style="justify-content:center">
         <a class="btn btn-gold btn-lg" id="trackLink" href="order-tracking.html">Track your order</a>
         <a class="btn btn-outline btn-lg" href="my-orders.html">View all orders</a>
@@ -125,13 +132,53 @@
         if (!order && orders.length) order = orders[0];
       }
       if (order) {
-        document.getElementById("orderNumber").textContent = order.id;
-        document.getElementById("successEta").textContent = order.eta + " minutes";
-        document.getElementById("successType").textContent = order.type;
-        document.getElementById("successTotal").textContent = A.formatPrice(order.totals.total);
-        document.getElementById("successPayment").textContent = order.payment;
-        document.getElementById("trackLink").href = "order-tracking.html?id=" + encodeURIComponent(order.id);
-        document.title = "Order " + order.id + " Confirmed | AURELIA";
+        var orderNo = order.order_no || order.id;
+        var totals = order.totals || {};
+        document.getElementById("orderNumber").textContent = orderNo;
+        document.getElementById("successEta").textContent = (order.eta || 35) + " minutes";
+        document.getElementById("successType").textContent = order.type || "Delivery";
+        document.getElementById("successTotal").textContent = A.formatPrice(totals.total || 0);
+        document.getElementById("successPayment").textContent = order.payment || "Cash on delivery";
+        document.getElementById("trackLink").href = "order-tracking.html?id=" + encodeURIComponent(orderNo);
+        document.title = "Order " + orderNo + " Confirmed | AURELIA";
+
+        var itemsBox = document.getElementById("successItems");
+        var lines = Array.isArray(order.items) ? order.items : [];
+        if (itemsBox && lines.length) {
+          var rows = lines.map(function (line) {
+            var qty = Number(line.qty) || 0;
+            var unit = Number(line.unitPrice) || 0;
+            var name = line.name || "Dish";
+            return '<div class="summary-row checkout-line"><img class="dish-photo" src="' +
+              A.escapeHtml(A.imageSrc(line.image, name)) + '" alt="' + A.escapeHtml(name) +
+              '" width="56" height="56" loading="lazy" data-fallback-name="' + A.escapeHtml(name) + '">' +
+              '<span>' + A.escapeHtml(name) + ' <span class="text-muted">× ' + A.clampQty(qty) + '</span></span>' +
+              '<span>' + A.formatPrice(unit * qty) + '</span></div>';
+          }).join("");
+          var extras = "";
+          if (Number(totals.subtotal)) extras += '<div class="summary-row"><span>Subtotal</span><span>' + A.formatPrice(totals.subtotal) + '</span></div>';
+          if (Number(totals.discount)) extras += '<div class="summary-row"><span>Discount' + (totals.coupon ? ' (' + A.escapeHtml(totals.coupon) + ')' : '') + '</span><span>−' + A.formatPrice(totals.discount) + '</span></div>';
+          if (Number(totals.tax)) extras += '<div class="summary-row"><span>Tax</span><span>' + A.formatPrice(totals.tax) + '</span></div>';
+          if (Number(totals.delivery)) extras += '<div class="summary-row"><span>Delivery</span><span>' + A.formatPrice(totals.delivery) + '</span></div>';
+
+          itemsBox.innerHTML = '<h3>Your order</h3>' + rows + extras +
+            '<div class="summary-row total"><span>Total</span><span>' + A.formatPrice(totals.total || 0) + '</span></div>' +
+            '<p class="form-note mt-sm">Prices confirmed by the restaurant when your order was placed.</p>';
+          itemsBox.hidden = false;
+          A.bindImageFallbacks(itemsBox);
+
+          /* Crawlers do not run JS, so this is a best-effort preview update.
+             WhatsApp receives the real public photo URL in the order message. */
+          var firstPhoto = "";
+          for (var j = 0; j < lines.length; j += 1) {
+            if (A.hasRealImage(lines[j].image)) { firstPhoto = lines[j].image; break; }
+          }
+          var queryPhoto = new URLSearchParams(window.location.search).get("img") || "";
+          var og = document.querySelector('meta[property="og:image"]');
+          if (og && (A.hasRealImage(firstPhoto) || /^https?:\/\//i.test(queryPhoto))) {
+            og.setAttribute("content", firstPhoto || queryPhoto);
+          }
+        }
       }
     });
   })();
