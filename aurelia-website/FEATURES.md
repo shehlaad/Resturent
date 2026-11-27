@@ -1,0 +1,344 @@
+AURELIA – Professional Restaurant Website & Management System
+1. Customer Website (Frontend)
+- Homepage
+- About Us
+- Restaurant Story
+- Food Menu
+- Food Categories
+- Food Details
+- Food Search
+- Food Filters
+- Food Gallery
+- Food Images
+- Food Reviews and Ratings
+- Special Offers
+- Discounts and Promotions
+- Online Ordering
+- Shopping Cart
+- Checkout Page
+- Customer Registration
+- Customer Login
+- Customer Profile
+- Customer Dashboard
+- Order History
+- Order Tracking
+- Table Reservations
+- Reservation Confirmation
+- Contact Us
+- Contact Form
+- WhatsApp Integration
+- Google Maps Integration
+- Restaurant Opening Hours
+- Delivery Information
+- Privacy Policy
+- Terms and Conditions
+- Frequently Asked Questions
+- Mobile Responsive Design
+- SEO Optimization
+2. Admin Dashboard
+A. Dashboard Overview
+- Total Revenue
+- Today's Revenue
+- Weekly Revenue
+- Monthly Revenue
+- Total Orders
+- Pending Orders
+- Processing Orders
+- Completed Orders
+- Cancelled Orders
+- Total Customers
+- Total Reservations
+- Average Order Value
+- Best-Selling Dishes
+- Least-Selling Dishes
+- Peak Ordering Hours
+- Sales Charts
+- Revenue Charts
+- Order Statistics
+- Recent Orders
+- Recent Reservations
+- Low-Stock Alerts
+B. Order Management
+- View All Orders
+- Receive New Orders in Real Time
+- Accept Orders
+- Reject Orders
+- Cancel Orders
+- Cancellation Reasons
+- Update Order Status
+- Pending Orders
+- Confirmed Orders
+- Preparing Orders
+- Ready Orders
+- Out-for-Delivery Orders
+- Delivered Orders
+- Completed Orders
+- Order Details
+- Customer Details
+- Order Number Generation
+- Order Search
+- Filter Orders by Date
+- Filter Orders by Status
+- Filter Orders by Payment Method
+- Internal Staff Notes
+- Assign Kitchen Staff
+- Assign Delivery Rider
+- Estimated Preparation Time
+- Order History
+- Order Status History
+- Bulk Order Management
+- Print Customer Invoice
+- Print Kitchen Receipt
+- Download Order Invoice
+C. Menu Management
+- Add New Food
+- Edit Food
+- Delete Food (Soft Delete)
+- Duplicate Food
+- Upload Food Images
+- Update Food Images
+- Food Name
+- Food Description
+- Food Price
+- Discounted Price
+- Food Category
+- Food Calories
+- Preparation Time
+- Vegetarian Status
+- Spicy Status
+- Halal Status
+- Featured Food
+- Food Availability
+- Sold-Out Toggle
+- Food Variations
+- Food Sizes
+- Extra Toppings
+- Additional Ingredients
+- Food Sorting
+- Search Food
+- Filter Food
+- Manage Cold Drinks
+- Manage Hot Drinks
+- Manage Desserts
+- Manage Main Courses
+- Manage Appetizers
+D. Category Management
+- Add Categories
+- Edit Categories
+- Delete Categories
+- Category Name
+- Category Description
+- Category Image
+- Category Status
+- Category Sorting
+E. Reservation Management
+- View Reservations
+- Add Reservation
+- Edit Reservation
+- Confirm Reservation
+- Reject Reservation
+- Cancel Reservation
+- Reschedule Reservation
+- Customer Name
+- Customer Phone
+- Customer Email
+- Reservation Date
+- Reservation Time
+- Number of Guests
+- Table Assignment
+- Special Requests
+- Reservation Status
+- Reservation Notifications
+- Reservation History
+F. Customer Management
+- View All Customers
+- Customer Profiles
+- Customer Name
+- Customer Email
+- Customer Phone
+- Customer Address
+- Customer Registration Date
+- Total Orders
+- Total Spending
+- Last Order Date
+- Customer Order History
+- Search Customers
+- Filter Customers
+- Export Customer Data
+- Customer Loyalty
+- Customer Account Status
+G. Payment Management
+- Cash on Delivery
+- Cash at Restaurant
+- Online Card Payments
+- Payment Verification
+- Payment Status
+- Transaction History
+- Payment Reference
+- Refund Management
+- Partial Refunds
+- Failed Payments
+- Payment Reports
+- Print Payment Receipts
+H. Coupon and Discount Management
+- Create Coupons
+- Edit Coupons
+- Delete Coupons
+- Coupon Codes
+- Percentage Discounts
+- Fixed Discounts
+- Minimum Order Amount
+- Maximum Discount
+- Coupon Expiry Date
+- Usage Limits
+- Customer-Specific Coupons
+- Active/Inactive Coupons
+- Coupon Usage History
+I. Inventory Management
+- Ingredient Management
+- Stock Management
+- Ingredient Quantities
+- Stock Updates
+- Low-Stock Alerts
+- Out-of-Stock Alerts
+- Supplier Management
+- Purchase Records
+- Stock History
+- Ingredient Costs
+- Waste Management
+- Stock Reports
+J. Kitchen Management
+- Kitchen Dashboard
+- Incoming Orders
+- Accepted Orders
+- Preparing Orders
+- Ready Orders
+- Order Preparation Timer
+- Estimated Ready Time
+- Kitchen Ticket Printing
+- Order Priority
+- Kitchen Staff Assignment
+- Kitchen Notifications
+K. Delivery Management
+- Delivery Orders
+- Delivery Rider Management
+- Assign Riders
+- Rider Contact Details
+- Delivery Addresses
+- Delivery Charges
+- Delivery Status
+- Estimated Delivery Time
+- Delivery History
+L. Reviews and Feedback
+- View Customer Reviews
+- Customer Ratings
+- Five-Star Rating System
+- Review Approval
+- Reply to Reviews
+- Delete Inappropriate Reviews
+- Customer Feedback
+- Average Rating
+- Review Analytics
+M. Reports and Analytics
+- Daily Sales Reports
+- Weekly Sales Reports
+- Monthly Sales Reports
+- Yearly Sales Reports
+- Revenue Reports
+- Order Reports
+- Customer Reports
+- Payment Reports
+- Product Performance Reports
+- Best-Selling Products
+- Profit and Loss Reports
+- Tax Reports
+- Inventory Reports
+- Export PDF
+- Export Excel
+- Export CSV
+- Print Reports
+N. Staff and User Management
+- Owner Account
+- Admin Accounts
+- Manager Accounts
+- Kitchen Staff Accounts
+- Delivery Staff Accounts
+- Individual Staff Login
+- Invite Staff
+- Disable Staff
+- Enable Staff
+- Remove Staff
+- Change Staff Roles
+- Staff Permissions
+- Staff Profiles
+- Staff Activity History
+- Last Login
+- Password Management
+- Forgot Password
+- Password Reset
+- Two-Factor Authentication
+- Session Management
+- Sign Out of All Devices
+O. Notifications and Messages
+- New Order Notifications
+- New Reservation Notifications
+- New Customer Notifications
+- Payment Notifications
+- Low-Stock Notifications
+- Email Notifications
+- Browser Notifications
+- Sound Notifications
+- Customer Contact Messages
+- Admin Alerts
+- Notification History
+P. Activity Logs and Security
+- Admin Activity Logs
+- Staff Activity Logs
+- Login History
+- Failed Login Attempts
+- Order Change History
+- Menu Change History
+- Price Change History
+- Payment Change History
+- Role Change History
+- Staff Management History
+- Secure Admin Authentication
+- Database Access Control
+- Row Level Security
+- Protected Admin Pages
+- Automatic Logout
+- Session Expiration
+Q. Restaurant Settings
+- Restaurant Name
+- Restaurant Logo
+- Restaurant Images
+- Restaurant Description
+- Restaurant Address
+- Restaurant Phone
+- Restaurant Email
+- Opening Hours
+- Closing Hours
+- Open/Closed Status
+- Delivery Settings
+- Delivery Charges
+- Free Delivery Threshold
+- Minimum Order Amount
+- Tax Percentage
+- Service Charges
+- Currency Settings
+- Time Zone
+- Social Media Links
+- WhatsApp Number
+- Google Maps Location
+- Website SEO Settings
+R. Backup and Data Management
+- Download Database Backup
+- Export Orders
+- Export Customers
+- Export Menu
+- Export Reservations
+- Export Payments
+- Database Backups
+- Restore Procedures
+- Data Validation
+- Duplicate Record Prevention

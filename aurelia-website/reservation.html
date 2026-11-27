@@ -25,6 +25,7 @@
   <script src="js/api.js" defer></script>
   <script src="js/config.js" defer></script>
   <script src="js/contact-details.js" defer></script>
+  <script src="js/datetime.js" defer></script>
   <script src="js/main.js" defer></script>
   <script src="js/menu-data.js" defer></script>
   <script src="js/cart.js" defer></script>
@@ -43,6 +44,7 @@
     .form-status { min-height:1.4em; margin-top:12px; font-size:.88rem; font-weight:600; }
     .form-status.is-error { color:#E2745D; }
     .submit-btn[aria-busy="true"] { cursor:wait; opacity:.8; }
+    #reservationModal #resWhatsApp { display:inline-flex; align-items:center; justify-content:center; gap:8px; border:1px solid rgba(37,211,102,.45); border-radius:999px; background:linear-gradient(135deg,#25D366 0%,#1DA851 48%,#128C7E 100%); color:#fff; font-weight:700; text-decoration:none; padding:12px 20px; }
   </style>
 </head>
 <body>
@@ -86,7 +88,7 @@
               <span class="eyebrow">Step 1</span><h3 class="mt-sm">When are you coming?</h3>
               <div class="grid grid-2 mt-md" style="gap:0 16px">
                 <label class="form-field"><span>Date</span><input class="input" id="resDate" type="date" data-rules="required" data-label="Date" required><span class="field-error"></span></label>
-                <label class="form-field"><span>Time</span><select class="select" id="resTime"><option>12:30</option><option>13:00</option><option>13:30</option><option>18:30</option><option>19:00</option><option>19:30</option><option>20:00</option><option>20:30</option><option>21:00</option></select></label>
+                <label class="form-field"><span>Time</span><select class="select" id="resTime"><option value="12:30">12:30 PM</option><option value="13:00">1:00 PM</option><option value="13:30">1:30 PM</option><option value="18:30">6:30 PM</option><option value="19:00">7:00 PM</option><option value="19:30">7:30 PM</option><option value="20:00">8:00 PM</option><option value="20:30">8:30 PM</option><option value="21:00">9:00 PM</option></select></label>
               </div>
               <label class="form-field" for="resGuests"><span>Guests</span><select class="select" id="resGuests"><option>1 guest</option><option selected>2 guests</option><option>3 guests</option><option>4 guests</option><option>5 guests</option><option>6 guests</option><option>7 guests</option><option>8 guests</option></select></label>
             </div>
@@ -107,18 +109,19 @@
                 <label class="form-field"><span>Name</span><input class="input" id="resName" type="text" data-rules="required|minlen:2" data-label="Name" placeholder="Your name" autocomplete="name"><span class="field-error"></span></label>
                 <label class="form-field"><span>Phone</span><input class="input" id="resPhone" type="tel" data-rules="required|phone" data-label="Phone" placeholder="03XX XXXXXXX" autocomplete="tel"><span class="field-error"></span></label>
               </div>
-              <label class="form-field"><span>Email</span><input class="input" id="resEmail" type="email" data-rules="required|email" data-label="Email" placeholder="you@example.com" autocomplete="email"><span class="field-error"></span></label>
+              <label class="form-field"><span>Email</span><input class="input" id="resEmail" type="email" data-rules="email" data-label="Email" placeholder="you@example.com" autocomplete="email"><span class="field-error"></span></label>
               <label class="form-field"><span>Special requests</span><textarea class="textarea" id="resNote" placeholder="Birthday, allergy, high chair, quiet corner…"></textarea></label>
               <button class="btn btn-gold btn-lg btn-block mt-md" type="submit">Confirm reservation</button>
               <p class="form-status" id="resStatus" role="status" aria-live="polite" aria-atomic="true"></p>
+              <a class="text-link" id="resFallbackWhatsApp" href="#" target="_blank" rel="noopener" hidden>Send on WhatsApp instead</a>
             </div>
           </div>
 
           <aside class="res-aside reveal-right">
             <h2 class="card-title" style="font-size:1.3rem">Good to know</h2>
             <div class="mt-md">
-              <div class="confirm-detail"><span>Opening hours</span><strong>12:00 – 22:30</strong></div>
-              <div class="confirm-detail"><span>Last seating</span><strong>21:30</strong></div>
+              <div class="confirm-detail"><span>Opening hours</span><strong>12:00 PM – 10:30 PM</strong></div>
+              <div class="confirm-detail"><span>Last seating</span><strong>9:30 PM</strong></div>
               <div class="confirm-detail"><span>Table held for</span><strong>15 minutes</strong></div>
               <div class="confirm-detail"><span>Dress code</span><strong>Smart casual</strong></div>
               <div class="confirm-detail"><span>Parking</span><strong>Valet available</strong></div>
@@ -152,13 +155,13 @@
 <div class="modal" id="reservationModal" role="dialog" aria-modal="true" aria-labelledby="resModalTitle" aria-hidden="true">
   <div class="modal-backdrop" data-modal-close></div>
   <div class="modal-dialog">
-    <div class="modal-header"><h2 class="card-title" id="resModalTitle">Reservation confirmed</h2><button class="modal-close" type="button" data-modal-close aria-label="Close">×</button></div>
+    <div class="modal-header"><h2 class="card-title" id="resModalTitle">Request received, we will confirm shortly</h2><button class="modal-close" type="button" data-modal-close aria-label="Close">×</button></div>
     <div class="modal-body">
       <div class="success-check" style="width:70px;height:70px"><svg viewBox="0 0 60 60"><path d="M18 31l8 8 17-19"/></svg></div>
-      <p class="body-copy mt-md text-center">Thank you. We have noted your table and will send a reminder a day before.</p>
+      <p class="body-copy mt-md text-center">Thank you. Your request is saved and an owner will confirm your table shortly.</p>
       <div class="mt-md" id="resSummary"></div>
     </div>
-    <div class="modal-footer"><button class="btn btn-gold" type="button" data-modal-close>Done</button></div>
+    <div class="modal-footer"><a class="btn" id="resWhatsApp" href="#" target="_blank" rel="noopener">Send details on WhatsApp</a><button class="btn btn-gold" type="button" data-modal-close>Done</button></div>
   </div>
 </div>
 
@@ -167,12 +170,14 @@
     "use strict";
     document.addEventListener("DOMContentLoaded", function () {
       var A = window.Aurelia;
+      var DT = window.AureliaDateTime;
       var form = document.getElementById("reservationForm");
       var dateField = document.getElementById("resDate");
       var submitButton = form.querySelector('button[type="submit"]');
       var status = document.getElementById("resStatus");
       var submitting = false;
-      var today = new Date().toISOString().split("T")[0];
+      var lastSetting = null;
+      var today = DT.karachiDateKey(new Date());
       dateField.min = today;
       dateField.value = today;
 
@@ -180,6 +185,38 @@
         if (!status) return;
         status.textContent = message || "";
         status.className = "form-status" + (isError ? " is-error" : "");
+      }
+
+      function newReservationId() {
+        if (window.crypto && typeof window.crypto.randomUUID === "function") return window.crypto.randomUUID();
+        return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, function (c) {
+          var r = Math.random() * 16 | 0;
+          var v = c === "x" ? r : (r & 0x3) | 0x8;
+          return v.toString(16);
+        });
+      }
+
+      function whatsappNumber(raw) {
+        var fallback = String((window.AURELIA_CONFIG && window.AURELIA_CONFIG.whatsappNumber) || window.WHATSAPP_NUMBER || "923329226843").replace(/\D/g, "");
+        var digits = String(raw == null ? "" : raw).replace(/\D/g, "");
+        return /^923\d{9}$/.test(digits) ? digits : fallback;
+      }
+
+      function whatsappHref(number, text) {
+        return "https://wa.me/" + number + "?text=" + encodeURIComponent(text);
+      }
+
+      function reservationMessage(data, reference, tableType, note) {
+        var lines = [reference ? "Reservation request - " + reference : "Reservation request"];
+        lines.push("Name: " + data.name);
+        lines.push("Phone: " + data.phone);
+        lines.push("Date: " + DT.formatReservationDate(data.reservation_date));
+        lines.push("Time: " + DT.formatReservationTime(data.reservation_time));
+        lines.push("Guests: " + data.guests);
+        lines.push("Table preference: " + tableType);
+        lines.push("Notes: " + (note || "-"));
+        if (reference) lines.push("Reference: " + reference);
+        return lines.join("\n");
       }
 
       function setBusy(busy) {
@@ -199,6 +236,8 @@
         e.preventDefault();
         if (submitting) return;
         setStatus("", false);
+        var fallbackLink = document.getElementById("resFallbackWhatsApp");
+        if (fallbackLink) fallbackLink.hidden = true;
 
         var fields = Array.prototype.slice.call(form.querySelectorAll("[data-rules]"));
         var invalid = null;
@@ -215,10 +254,34 @@
         }
 
         var value = function (id) { return document.getElementById(id).value.trim(); };
+        var emailField = document.getElementById("resEmail");
+        var suggestedEmail = value("resEmail").replace(/@(?:gamil|gmial|gmai)\.com$|@gmail\.co$/i, "@gmail.com");
+        if (suggestedEmail !== value("resEmail")) {
+          var typoMessage = 'Email looks like a typo. Did you mean "' + suggestedEmail + '"?';
+          A.setFieldError(emailField, typoMessage);
+          emailField.focus();
+          setStatus(typoMessage, true);
+          A.toast(typoMessage, true);
+          return;
+        }
         var guests = parseInt(value("resGuests"), 10);
         if (!isFinite(guests) || guests < 1 || guests > 20) {
           setStatus("Please choose between 1 and 20 guests.", true);
           A.toast("Please choose between 1 and 20 guests.", true);
+          return;
+        }
+
+        var reservationDate = value("resDate");
+        var todayKey = DT.karachiDateKey(new Date());
+        if (!reservationDate || reservationDate < todayKey) {
+          setStatus("Please choose today or a future date.", true);
+          dateField.focus();
+          return;
+        }
+        var reservationTime = value("resTime");
+        if (!reservationTime) {
+          setStatus("Please choose a time.", true);
+          document.getElementById("resTime").focus();
           return;
         }
 
@@ -230,14 +293,18 @@
           document.getElementById("resPhone").focus();
           return;
         }
+        var reservationId = newReservationId();
+        var reference = reservationId.slice(0, 8).toUpperCase();
         var payload = {
+          id: reservationId,
           name: value("resName"),
           phone: phone,
           email: value("resEmail"),
-          reservation_date: value("resDate"),
-          reservation_time: value("resTime"),
+          reservation_date: reservationDate,
+          reservation_time: reservationTime,
           guests: guests,
-          notes: [tableType, note].filter(Boolean).join(" · ")
+          notes: [tableType, note].filter(Boolean).join(" · "),
+          status: "pending"
         };
 
         var helper = window.AureliaSupabase;
@@ -252,21 +319,37 @@
         setStatus("Sending your reservation request…", false);
 
         helper.whenReady().then(function (client) {
-          return helper.withTimeout(
-            client.from("reservations").insert(payload).select("id, reservation_date, reservation_time, guests"),
-            "reservations", 12000
+          var settingsQuery = helper.withTimeout(
+            client.from("site_settings").select("value").eq("key", "whatsapp_number").maybeSingle(),
+            "site settings"
+          ).catch(function () { return { data: null }; });
+          var insertQuery = helper.withTimeout(
+            client.from("reservations").insert(payload),
+            "reservations"
           );
-        }).then(function (result) {
-          if (result.error) throw result.error;
-          var row = (result.data && result.data[0]) || {};
-          var reference = row.id ? String(row.id).slice(0, 8).toUpperCase() : "AURELIA";
+          return Promise.all([insertQuery, settingsQuery]).then(function (out) {
+            return { insert: out[0], setting: out[1], client: client };
+          });
+        }).then(function (out) {
+          lastSetting = out.setting;
+          if (out.insert.error) throw out.insert.error;
+          var number = whatsappNumber(out.setting && out.setting.data ? out.setting.data.value : null);
+          var message = reservationMessage(payload, reference, tableType, note);
+          var whenText = DT.formatReservationDate(payload.reservation_date) + " at " + DT.formatReservationTime(payload.reservation_time);
 
           document.getElementById("resSummary").innerHTML =
             '<div class="confirm-detail"><span>Reference</span><strong>' + A.escapeHtml(reference) + '</strong></div>' +
-            '<div class="confirm-detail"><span>When</span><strong>' + A.escapeHtml(payload.reservation_date) + ' at ' + A.escapeHtml(payload.reservation_time) + '</strong></div>' +
+            '<div class="confirm-detail"><span>When</span><strong>' + A.escapeHtml(whenText) + '</strong></div>' +
             '<div class="confirm-detail"><span>Guests</span><strong>' + guests + '</strong></div>' +
             '<div class="confirm-detail"><span>Table</span><strong>' + A.escapeHtml(tableType) + '</strong></div>';
 
+          var waButton = document.getElementById("resWhatsApp");
+          if (waButton) waButton.href = whatsappHref(number, message);
+
+          /* TODO: automatic owner WhatsApp notification is intentionally not
+             implemented here. It needs WhatsApp Cloud API or Twilio tokens
+             stored as server environment variables, plus a Supabase Edge
+             Function or server route triggered by a new reservations row. */
           form.reset();
           dateField.min = today;
           dateField.value = today;
@@ -274,13 +357,23 @@
           modal.classList.add("is-open");
           modal.setAttribute("aria-hidden", "false");
           document.body.classList.add("modal-open");
-          setStatus("Request received. We will confirm your table shortly.", false);
+          setStatus("Request received, we will confirm shortly", false);
           A.toast("Reservation requested for " + payload.name + ".");
+          if (fallbackLink) fallbackLink.hidden = true;
         }).catch(function (error) {
-          console.error("[AURELIA][Reservation] insert failed:", error);
-          var friendly = helper.friendlyError(error);
-          setStatus(friendly, true);
-          A.toast(friendly, true);
+          console.error("[AURELIA][Reservation] insert failed:", {
+            message: error && error.message ? error.message : String(error),
+            code: error && error.code ? error.code : null,
+            details: error && error.details ? error.details : null
+          });
+          var message = "We could not save your reservation, please try again or call/WhatsApp us";
+          setStatus(message, true);
+          A.toast(message, true);
+          if (fallbackLink) {
+            var number = whatsappNumber(lastSetting && lastSetting.data ? lastSetting.data.value : null);
+            fallbackLink.href = whatsappHref(number, reservationMessage(payload, "", tableType, note));
+            fallbackLink.hidden = false;
+          }
         }).then(function () {
           submitting = false;
           setBusy(false);

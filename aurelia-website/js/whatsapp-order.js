@@ -13,6 +13,7 @@
   var win = typeof window !== "undefined" ? window : {};
   var doc = typeof document !== "undefined" ? document : null;
   var A = win.Aurelia || {};
+  var DT = win.AureliaDateTime || (typeof globalThis !== 'undefined' ? globalThis.AureliaDateTime : null) || {};
   var config = win.AURELIA_CONFIG || {};
   var contact = config.contact || {};
 
@@ -82,15 +83,11 @@
   }
 
   function formatDate(value) {
-    var date = value ? new Date(value) : new Date();
-    if (isNaN(date.getTime())) date = new Date();
-    var months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-    var hour = date.getHours();
-    var suffix = hour >= 12 ? "PM" : "AM";
-    hour = hour % 12;
-    if (hour === 0) hour = 12;
-    return pad(date.getDate(), 2) + " " + months[date.getMonth()] + " " + date.getFullYear() +
-      ", " + hour + ":" + pad(date.getMinutes(), 2) + " " + suffix;
+    return DT.formatDateTime(value || new Date());
+  }
+
+  function karachiStamp(value) {
+    return DT.karachiDateKey(value || new Date()).replace(/-/g, "");
   }
 
   function absoluteImageUrl(path) {
@@ -137,9 +134,7 @@
   /* --------------------------------------------------------------------- */
 
   function generateOrderNumber(value) {
-    var date = value ? new Date(value) : new Date();
-    if (isNaN(date.getTime())) date = new Date();
-    var stamp = String(date.getFullYear()) + pad(date.getMonth() + 1, 2) + pad(date.getDate(), 2);
+    var stamp = karachiStamp(value) || karachiStamp(new Date());
     var key = "aurelia_order_number_" + stamp;
     var next = parseInt(storeGet(key), 10);
     if (!isFinite(next) || next < 0) next = 0;

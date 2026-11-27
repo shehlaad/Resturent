@@ -89,6 +89,19 @@ td select{padding:6px 10px;border-radius:999px;width:auto}
 .toast.err{border-color:var(--red)}
 .msgcard{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:12px}
 .msgcard.unread{border-color:var(--gold)}
+.linkbtn{background:none;border:none;padding:0;color:var(--gold);cursor:pointer;text-decoration:underline;font-size:14px}
+.linkbtn:hover{color:var(--ivory)}
+.meter{height:8px;border-radius:999px;background:var(--panel2);border:1px solid var(--line);overflow:hidden;margin-top:8px}
+.meter>i{display:block;height:100%;width:0;transition:width .2s,background .2s}
+.meter-label{font-size:12px;color:var(--muted);margin-top:5px}
+.pill.ok{color:var(--green);border-color:rgba(37,211,102,.5)}
+.pill.off{color:var(--red);border-color:rgba(229,83,75,.5)}
+.qrbox{display:grid;place-items:center;background:#fff;border-radius:12px;padding:12px;margin:12px 0}
+.qrbox img{max-width:220px;max-height:220px}
+.secretbox{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:12px;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px;word-break:break-all;color:var(--gold)}
+.account-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.fineprint{font-size:12px;color:var(--muted);line-height:1.5;margin-top:8px}
+details.fineprint summary{cursor:pointer;color:var(--gold)}
 /* The print engine writes a complete document here, then hides the dashboard. */
 #printArea{display:none}
 @media print{
@@ -128,7 +141,7 @@ td select{padding:6px 10px;border-radius:999px;width:auto}
   .print-footer{margin-top:18px;border-top:1px solid #bbb;padding-top:8px;text-align:center;font-size:8pt;color:#555}
   .screen-only{display:none!important}
 }
-@media(max-width:860px){.app{grid-template-columns:1fr}aside{position:static;height:auto;flex-direction:row;flex-wrap:wrap;overflow-x:auto}.brand{width:100%}.spacer{display:none}.grid2,.grid-eq{grid-template-columns:1fr}.row2{grid-template-columns:1fr}}
+@media(max-width:860px){.app{grid-template-columns:1fr}aside{position:static;height:auto;flex-direction:row;flex-wrap:wrap;overflow-x:auto}.brand{width:100%}.spacer{display:none}.grid2,.grid-eq,.account-grid{grid-template-columns:1fr}.row2{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -140,16 +153,27 @@ td select{padding:6px 10px;border-radius:999px;width:auto}
     <p id="checkingMsg">Checking access…</p>
   </div>
   <div class="card hidden" id="gate-login">
-    <h2>Owner Portal</h2>
-    <p>Sign in with one of the three owner accounts. MFA is required before going live.</p>
+    <h2>Staff Portal</h2>
+    <p>Sign in with your own AURELIA staff account. Passwords are never shared.</p>
     <label>Email</label><input id="email" type="email" autocomplete="username">
     <label>Password</label><input id="password" type="password" autocomplete="current-password">
     <button class="btn gold" style="margin-top:16px;width:100%" id="loginBtn">Sign in</button>
+    <button class="linkbtn" style="margin-top:12px" id="forgotBtn">Forgot password?</button>
     <div class="msg" id="loginMsg"></div>
+    <p class="fineprint" id="loginHint"></p>
+  </div>
+  <div class="card hidden" id="gate-mfa">
+    <h2>Two-step verification</h2>
+    <p id="mfaIntro">Enter the 6-digit code from your authenticator app.</p>
+    <label>Verification code</label><input id="mfaCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456">
+    <button class="btn gold" style="margin-top:16px;width:100%" id="mfaVerifyBtn">Verify code</button>
+    <button class="linkbtn" style="margin-top:12px" id="mfaCancelBtn">Use another account</button>
+    <div class="msg" id="mfaMsg"></div>
   </div>
   <div class="card hidden" id="gate-denied">
     <h2>Not authorized</h2>
-    <p id="deniedMsg">Only the three owner accounts can use this portal.</p>
+    <p id="deniedMsg">Only authorised AURELIA staff can use this portal.</p>
+    <button class="btn" style="margin-top:16px" id="deniedBackBtn">Back to sign in</button>
   </div>
 </div>
 
@@ -167,7 +191,9 @@ td select{padding:6px 10px;border-radius:999px;width:auto}
     <button class="nav" data-view="coupons">Coupons</button>
     <button class="nav" data-view="owners">Owners</button>
     <button class="nav" data-view="activity">Activity</button>
+    <button class="nav" data-view="staff">Staff</button>
     <div class="spacer"></div>
+    <button class="nav" data-view="account">My Account</button>
     <div style="padding:0 10px;color:var(--muted);font-size:12px" id="who"></div>
     <button class="btn sm" id="logout" style="margin:8px 10px 0">Sign out</button>
   </aside>
@@ -182,6 +208,8 @@ td select{padding:6px 10px;border-radius:999px;width:auto}
     <section id="v-coupons" class="hidden"></section>
     <section id="v-owners" class="hidden"></section>
     <section id="v-activity" class="hidden"></section>
+    <section id="v-staff" class="hidden"></section>
+    <section id="v-account" class="hidden"></section>
   </main>
 </div>
 
@@ -190,6 +218,7 @@ td select{padding:6px 10px;border-radius:999px;width:auto}
 <!-- Print-only output. The dashboard, modal, sidebar, charts and buttons are hidden in print. -->
 <div id="printArea" aria-hidden="true"></div>
 
+<script src="../js/datetime.js"></script>
 <script src="../js/supabase-config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
@@ -198,35 +227,133 @@ const SUPABASE_URL = window.SUPABASE_URL || '';
 const SUPABASE_KEY = window.SUPABASE_ANON_KEY || '';
 const STATUSES = ['pending','confirmed','preparing','ready','out_for_delivery','delivered','cancelled'];
 const RES_STATUSES = ['pending','confirmed','cancelled','completed'];
-const IDLE_MS = 30 * 60 * 1000;
+const RES_ACTIONS = [['confirmed','Confirm'],['completed','Complete'],['cancelled','Cancel']];
+const DEFAULT_IDLE_MINUTES = 30;
+const IDLE_KEY = 'aurelia.idleMinutes';
+const IDLE_CHOICES = [15, 30, 60, 120];
+const FUNCTIONS_BASE = SUPABASE_URL ? SUPABASE_URL + '/functions/v1' : '';
+const STAFF_ROLES = new Set(['admin', 'owner', 'kitchen']);
+const KITCHEN_VIEWS = ['orders', 'account'];
+const ADMIN_VIEWS = ['overview','orders','reports','menu','categories','reservations','messages','coupons','owners','activity','staff','account'];
 
-let sb = null, view = 'overview', charts = {}, currentUser = null;
+function idleMinutes() {
+  const n = Number(localStorage.getItem(IDLE_KEY));
+  return IDLE_CHOICES.includes(n) ? n : DEFAULT_IDLE_MINUTES;
+}
+function idleMs() { return idleMinutes() * 60 * 1000; }
+
+let sb = null, view = 'overview', charts = {}, currentUser = null, currentProfile = null;
 let idleTimer = null, idleWatching = false, authUnsub = null, denyMode = false, liveChannel = null;
+let sessionCheckTimer = null, mfaFactorId = null, mfaEnrollment = null, pendingNotice = '';
+let failedLogins = 0, loginCooldownUntil = 0;
 const S = {
   orders: [], items: [], cats: [], res: [], msgs: [], coupons: [],
-  owners: [], profiles: [], audit: [],
-  ordFilter: '', ordSearch: '', menuSearch: '',
+  owners: [], profiles: [], staff: [], audit: [],
+  ordFilter: '', ordSearch: '', menuSearch: '', staffSearch: '',
   earningsPeriod: 'daily', earningsRange: null
 };
 
+function sleep(ms) { return new Promise(resolve => setTimeout(resolve, ms)); }
+
+const DT = window.AureliaDateTime;
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money = n => 'Rs. ' + Number(n || 0).toLocaleString('en-PK', { maximumFractionDigits: 0 });
-const when = d => d ? new Date(d).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—';
+/* Every displayed instant uses the shared Asia/Karachi 12-hour helper. */
+const when = d => DT.formatShort(d);
+const fullWhen = d => DT.formatDateTime(d);
+const dateKey = d => DT.karachiDateKey(d);
+const monthKey = k => String(k || '').slice(0, 7);
+const yearKey = k => String(k || '').slice(0, 4);
+const prettyDateKey = k => DT.formatDateKey(k);
 const label = s => String(s ?? '').replace(/_/g, ' ').replace(/^./, c => c.toUpperCase());
+const roleLabel = s => ({ customer: 'Customer', admin: 'Admin', kitchen: 'Kitchen', owner: 'Owner' }[s] || label(s));
+function friendlyAuthError(error) {
+  const raw = String((error && error.message) || error || 'Something went wrong.').trim();
+  const code = String((error && error.code) || '').toLowerCase();
+  if (code.includes('rate-limit') || /too many|security purposes|rate limit/i.test(raw)) {
+    return 'Too many attempts. Please wait a moment before trying again. If this keeps happening, ask the owner to enable Supabase rate limits or CAPTCHA.';
+  }
+  if (/invalid login credentials|invalid.*password|wrong password|email not confirmed/i.test(raw)) {
+    return 'That email or password is not correct. Check your details and try again.';
+  }
+  if (/user not found|no user/i.test(raw)) return 'No staff account was found for that email.';
+  if (/email not confirmed|confirm your email/i.test(raw)) return 'Please confirm your email address before signing in.';
+  if (/network|fetch|failed to fetch/i.test(raw)) return 'Could not reach Supabase. Check your connection and try again.';
+  return raw;
+}
+function passwordStrength(value) {
+  const v = String(value || '');
+  const hasLetter = /[A-Za-z]/.test(v);
+  const hasNumber = /\d/.test(v);
+  const enough = v.length >= 10;
+  let score = 0;
+  if (v.length >= 10) score += 1;
+  if (v.length >= 14) score += 1;
+  if (hasLetter && hasNumber) score += 1;
+  if (/[^A-Za-z0-9]/.test(v)) score += 1;
+  return {
+    score: v ? Math.max(1, Math.min(4, score)) : 0,
+    valid: enough && hasLetter && hasNumber,
+    label: !v ? 'Enter a password' : enough && hasLetter && hasNumber
+      ? (score >= 3 ? 'Strong' : 'Good') : 'Use 10+ characters with letters and numbers'
+  };
+}
+function paintStrength(inputSel, barSel, textSel) {
+  const input = $(inputSel), bar = $(barSel), text = $(textSel);
+  if (!input || !bar || !text) return;
+  const s = passwordStrength(input.value);
+  const colors = ['#3a382f', '#e5534b', '#e8a33d', '#C9A24D', '#25D366'];
+  bar.style.width = (s.score * 25) + '%';
+  bar.style.background = colors[s.score];
+  text.textContent = s.label;
+  text.style.color = s.score >= 3 ? 'var(--green)' : 'var(--muted)';
+  return s;
+}
+async function callStaffFunction(name, body) {
+  if (!sb || !FUNCTIONS_BASE) throw new Error('Portal is not configured.');
+  const { data: sessionData } = await sb.auth.getSession();
+  const token = sessionData && sessionData.session && sessionData.session.access_token;
+  if (!token) throw new Error('Please sign in again.');
+  const res = await fetch(FUNCTIONS_BASE + '/' + name, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'apikey': SUPABASE_KEY,
+      'Authorization': 'Bearer ' + token
+    },
+    body: JSON.stringify(body || {})
+  });
+  let out = {};
+  try { out = await res.json(); } catch (e) { out = {}; }
+  if (!res.ok || out.ok === false) {
+    const err = new Error(out.message || 'Request failed (' + res.status + ').');
+    err.code = out.code;
+    throw err;
+  }
+  return out;
+}
+function allowedViews() {
+  return currentProfile && currentProfile.role === 'kitchen' ? KITCHEN_VIEWS : ADMIN_VIEWS;
+}
+function applyRoleGates() {
+  const allowed = allowedViews();
+  document.querySelectorAll('.nav').forEach(b => {
+    b.classList.toggle('hidden', !allowed.includes(b.dataset.view));
+  });
+  return allowed;
+}
 const waPhone = p => { const d = String(p || '').replace(/\D/g, ''); return d.startsWith('0') ? '92' + d.slice(1) : d; };
 const OWNER_WHATSAPP = '923329226843';
-const pad2 = n => String(n).padStart(2, '0');
-const dateKey = d => {
-  const x = d instanceof Date ? d : new Date(d);
-  return Number.isNaN(x.getTime()) ? '' : `${x.getFullYear()}-${pad2(x.getMonth() + 1)}-${pad2(x.getDate())}`;
-};
-const fullWhen = d => d ? new Date(d).toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—';
-const prettyDateKey = k => {
-  const [y, m, d] = String(k || '').split('-').map(Number);
-  if (!y || !m || !d) return String(k || '—');
-  return new Date(y, m - 1, d).toLocaleDateString('en-GB', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' });
-};
+const agoLabel = d => `<span data-timeago="${esc(d)}">${esc(DT.timeAgo(d))}</span>`;
+function refreshAgoLabels() {
+  document.querySelectorAll('[data-timeago]').forEach(el => {
+    const value = el.getAttribute('data-timeago');
+    const text = DT.timeAgo(value);
+    if (el.textContent !== text) el.textContent = text;
+  });
+}
+window.setInterval(refreshAgoLabels, 60000);
 const printWhatsapp = () => {
   const d = OWNER_WHATSAPP.replace(/\D/g, '');
   return `+${d.slice(0, 2)} ${d.slice(2, 5)} ${d.slice(5)}`;
@@ -243,16 +370,8 @@ function splitNotes(o) {
 }
 
 /* ---------- earnings helpers ----------
-   All periods use local calendar dates from created_at. Cancelled orders are
-   excluded from every revenue figure and from average order value. */
-const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
-const addMonths = (d, n) => new Date(d.getFullYear(), d.getMonth() + n, 1);
-const monthKeyOf = d => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}`;
-const weekStartOf = d => {
-  const x = new Date(d.getFullYear(), d.getMonth(), d.getDate());
-  x.setDate(x.getDate() - ((x.getDay() + 6) % 7));
-  return x;
-};
+   All periods use Asia/Karachi calendar dates from created_at. Cancelled
+   orders are excluded from every revenue figure and from average order value. */
 const orderKey = o => dateKey(o.created_at);
 const liveOrders = list => (Array.isArray(list) ? list : S.orders).filter(o => o.status !== 'cancelled');
 const sumOrders = list => liveOrders(list).reduce((a, o) => a + (Number(o.total) || 0), 0);
@@ -262,78 +381,81 @@ function summarizeOrders(list) {
   return { count: orders.length, revenue, aov: orders.length ? revenue / orders.length : 0 };
 }
 function dailyBuckets(orders, days) {
-  const today = new Date();
+  const today = dateKey(new Date());
   const buckets = Array.from({ length: days }, (_, i) => {
-    const d = addDays(today, i - (days - 1));
-    return { key: dateKey(d), label: d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }), orders: [] };
+    const key = DT.addDaysToKey(today, i - (days - 1));
+    return { key, label: DT.formatDateKey(key, 'short'), orders: [] };
   });
   const map = new Map(buckets.map(b => [b.key, b]));
   orders.forEach(o => { const b = map.get(orderKey(o)); if (b) b.orders.push(o); });
   return buckets;
 }
 function weeklyBuckets(orders, weeks) {
-  const first = addDays(weekStartOf(new Date()), -(weeks - 1) * 7);
+  const first = DT.addDaysToKey(DT.karachiWeekStartKey(new Date()), -(weeks - 1) * 7);
   return Array.from({ length: weeks }, (_, i) => {
-    const start = addDays(first, i * 7), from = dateKey(start), to = dateKey(addDays(start, 7));
+    const from = DT.addDaysToKey(first, i * 7), to = DT.addDaysToKey(from, 7);
     return {
       key: from, from, to,
-      label: start.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }),
+      label: DT.formatDateKey(from, 'short'),
       orders: orders.filter(o => { const k = orderKey(o); return k >= from && k < to; })
     };
   });
 }
 function monthlyBuckets(orders, months) {
-  const first = addMonths(new Date(), -(months - 1));
+  const first = DT.addMonthsToKey(dateKey(new Date()).slice(0, 8) + '01', -(months - 1));
   const buckets = Array.from({ length: months }, (_, i) => {
-    const d = addMonths(first, i);
-    return { key: monthKeyOf(d), label: d.toLocaleDateString('en-GB', { month: 'short', year: '2-digit' }), orders: [] };
+    const key = DT.addMonthsToKey(first, i).slice(0, 7);
+    return { key, label: DT.formatDateKey(key + '-01', 'month'), orders: [] };
   });
   const map = new Map(buckets.map(b => [b.key, b]));
-  orders.forEach(o => { const b = map.get(orderKey(o).slice(0, 7)); if (b) b.orders.push(o); });
+  orders.forEach(o => { const b = map.get(monthKey(orderKey(o))); if (b) b.orders.push(o); });
   return buckets;
 }
 function yearlyBuckets(orders) {
-  const current = new Date().getFullYear();
-  const found = orders.map(o => Number(orderKey(o).slice(0, 4))).filter(y => Number.isFinite(y));
+  const current = Number(yearKey(dateKey(new Date())));
+  const found = orders.map(o => Number(yearKey(orderKey(o)))).filter(y => Number.isFinite(y));
   const first = found.length ? Math.min(...found) : current;
   const last = Math.max(current, ...found);
   const buckets = Array.from({ length: last - first + 1 }, (_, i) => {
-    const y = first + i;
-    return { key: String(y), label: String(y), orders: [] };
+    const y = String(first + i);
+    return { key: y, label: y, orders: [] };
   });
   const map = new Map(buckets.map(b => [b.key, b]));
-  orders.forEach(o => { const b = map.get(orderKey(o).slice(0, 4)); if (b) b.orders.push(o); });
+  orders.forEach(o => { const b = map.get(yearKey(orderKey(o))); if (b) b.orders.push(o); });
   return buckets;
 }
 function customBuckets(orders, from, to) {
-  const start = new Date(from + 'T00:00:00'), end = new Date(to + 'T00:00:00');
-  const days = Math.round((end - start) / 86400000) + 1;
+  const startMs = Date.parse(from + 'T00:00:00Z'), endMs = Date.parse(to + 'T00:00:00Z');
+  const days = Math.round((endMs - startMs) / 86400000) + 1;
   const scoped = orders.filter(o => { const k = orderKey(o); return k >= from && k <= to; });
   if (days <= 62) {
     const buckets = Array.from({ length: days }, (_, i) => {
-      const d = addDays(start, i);
-      return { key: dateKey(d), label: d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }), orders: [] };
+      const key = DT.addDaysToKey(from, i);
+      return { key, label: DT.formatDateKey(key, 'short'), orders: [] };
     });
     const map = new Map(buckets.map(b => [b.key, b]));
     scoped.forEach(o => { const b = map.get(orderKey(o)); if (b) b.orders.push(o); });
     return { buckets, note: `Custom range: ${days} day(s), shown daily.` };
   }
   if (days <= 730) {
-    const months = (end.getFullYear() - start.getFullYear()) * 12 + (end.getMonth() - start.getMonth()) + 1;
+    const months = (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 +
+      (Number(to.slice(5, 7)) - Number(from.slice(5, 7))) + 1;
+    const firstMonth = from.slice(0, 8) + '01';
     const buckets = Array.from({ length: months }, (_, i) => {
-      const d = addMonths(start, i);
-      return { key: monthKeyOf(d), label: d.toLocaleDateString('en-GB', { month: 'short', year: '2-digit' }), orders: [] };
+      const key = DT.addMonthsToKey(firstMonth, i).slice(0, 7);
+      return { key, label: DT.formatDateKey(key + '-01', 'month'), orders: [] };
     });
     const map = new Map(buckets.map(b => [b.key, b]));
-    scoped.forEach(o => { const b = map.get(orderKey(o).slice(0, 7)); if (b) b.orders.push(o); });
+    scoped.forEach(o => { const b = map.get(monthKey(orderKey(o))); if (b) b.orders.push(o); });
     return { buckets, note: `Custom range: ${days} day(s), shown monthly.` };
   }
-  const buckets = Array.from({ length: end.getFullYear() - start.getFullYear() + 1 }, (_, i) => {
-    const y = start.getFullYear() + i;
-    return { key: String(y), label: String(y), orders: [] };
+  const startYear = Number(from.slice(0, 4)), endYear = Number(to.slice(0, 4));
+  const buckets = Array.from({ length: endYear - startYear + 1 }, (_, i) => {
+    const y = String(startYear + i);
+    return { key: y, label: y, orders: [] };
   });
   const map = new Map(buckets.map(b => [b.key, b]));
-  scoped.forEach(o => { const b = map.get(orderKey(o).slice(0, 4)); if (b) b.orders.push(o); });
+  scoped.forEach(o => { const b = map.get(yearKey(orderKey(o))); if (b) b.orders.push(o); });
   return { buckets, note: `Custom range: ${days} day(s), shown yearly.` };
 }
 function earningsData(includeCancelled) {
@@ -341,7 +463,7 @@ function earningsData(includeCancelled) {
   const range = S.earningsRange;
   if (S.earningsPeriod === 'custom' && range && /^\d{4}-\d{2}-\d{2}$/.test(range.from) && /^\d{4}-\d{2}-\d{2}$/.test(range.to) && range.from <= range.to) {
     const r = customBuckets(orders, range.from, range.to);
-    return { label: `${range.from} → ${range.to}`, note: r.note, buckets: r.buckets };
+    return { label: `${DT.formatDateKey(range.from)} → ${DT.formatDateKey(range.to)}`, note: r.note, buckets: r.buckets };
   }
   if (S.earningsPeriod === 'weekly') return { label: 'Last 12 weeks', note: 'Weekly buckets run Monday to Sunday.', buckets: weeklyBuckets(orders, 12) };
   if (S.earningsPeriod === 'monthly') return { label: 'Last 12 months', note: 'Monthly buckets use calendar months.', buckets: monthlyBuckets(orders, 12) };
@@ -448,7 +570,7 @@ function reportDocument(title, subtitle, source) {
   const statusCell = s => `<th>${esc(label(s))}</th><td>${list.filter(o => o.status === s).length}</td>`;
   const orderRows = list.length ? list.map((o, i) => `<tr>
     <td>${i + 1}</td>
-    <td>${new Date(o.created_at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</td>
+    <td>${DT.formatTime(o.created_at)}</td>
     <td>${esc(valOrDash(o.order_no))}</td>
     <td>${esc(valOrDash(o.customer_name))}<br><small>${esc(valOrDash(o.customer_phone))}</small></td>
     <td>${esc(label(o.order_type))}</td>
@@ -484,13 +606,11 @@ async function printDailyReport(date) {
   try {
     let orders = null;
     if (sb) {
-      const [y, m, day] = d.split('-').map(Number);
-      const from = new Date(y, m - 1, day);
-      const to = new Date(y, m - 1, day + 1);
+      const range = DT.karachiDayRangeForDate(d);
       const { data, error } = await sb.from('orders')
         .select('*, order_items(*)')
-        .gte('created_at', from.toISOString())
-        .lt('created_at', to.toISOString())
+        .gte('created_at', range.startISO)
+        .lt('created_at', range.endISO)
         .order('created_at', { ascending: true });
       if (error) throw error;
       orders = data || [];
@@ -506,18 +626,20 @@ async function printDailyReport(date) {
 /* ---------- access control ---------- */
 function showGate(which) {
   clearTimeout(idleTimer);
+  if (sessionCheckTimer) { clearInterval(sessionCheckTimer); sessionCheckTimer = null; }
   $('#gate').classList.remove('hidden');
   $('#app').classList.add('hidden');
-  ['checking', 'login', 'denied'].forEach(n => $('#gate-' + n).classList.toggle('hidden', n !== which));
+  ['checking', 'login', 'mfa', 'denied'].forEach(n => $('#gate-' + n).classList.toggle('hidden', n !== which));
 }
 function deny(message) {
   denyMode = true;
+  currentProfile = null;
   if (authUnsub) { try { authUnsub(); } catch (e) {} authUnsub = null; }
   if (sb && liveChannel) { try { sb.removeChannel(liveChannel); } catch (e) {} liveChannel = null; }
   clearTimeout(idleTimer);
-  if (sb) sb.auth.signOut().catch(() => {});
+  if (sb) sb.auth.signOut({ scope: 'local' }).catch(() => {});
   showGate('denied');
-  $('#deniedMsg').textContent = message || 'Only the three owner accounts can use this portal.';
+  $('#deniedMsg').textContent = message || 'Only authorised AURELIA staff can use this portal.';
 }
 function watchIdle() {
   if (idleWatching) return;
@@ -526,19 +648,83 @@ function watchIdle() {
     document.addEventListener(ev, () => {
       if (!$('#app').classList.contains('hidden')) {
         clearTimeout(idleTimer);
-        idleTimer = setTimeout(expire, IDLE_MS);
+        idleTimer = setTimeout(expire, idleMs());
       }
     }, { passive: true }));
 }
-function expire() {
-  denyMode = true;
-  clearTimeout(idleTimer);
-  if (sb && liveChannel) { try { sb.removeChannel(liveChannel); } catch (e) {} liveChannel = null; }
-  if (sb) sb.auth.signOut().catch(() => {});
-  showGate('denied');
-  $('#deniedMsg').textContent = 'Session expired after 30 minutes of inactivity. Please sign in again.';
+function expire() { deny('Session expired after ' + idleMinutes() + ' minutes of inactivity. Please sign in again.'); }
+function watchSession() {
+  if (sessionCheckTimer) clearInterval(sessionCheckTimer);
+  /* RLS blocks a disabled user on the very next request. This check makes the
+     portal sign out locally within seconds, even if an old JWT is still valid. */
+  sessionCheckTimer = setInterval(async () => {
+    if ($('#app').classList.contains('hidden')) return;
+    try {
+      const { data: authData, error: authError } = await sb.auth.getUser();
+      if (authError || !authData.user) { deny('Your session has ended. Please sign in again.'); return; }
+      const { data: p } = await sb.from('profiles').select('role,is_active').eq('id', authData.user.id).maybeSingle();
+      if (!p || !p.is_active || !STAFF_ROLES.has(p.role)) {
+        deny('Your access was changed. Contact the owner if this is unexpected.');
+        return;
+      }
+      currentUser = authData.user;
+    } catch (e) {}
+  }, 30000);
+}
+async function applyLoginCooldown() {
+  const btn = $('#loginBtn');
+  while (Date.now() < loginCooldownUntil) {
+    btn.disabled = true;
+    btn.textContent = 'Please wait ' + Math.ceil((loginCooldownUntil - Date.now()) / 1000) + 's';
+    await sleep(250);
+  }
+  btn.disabled = false;
+  btn.textContent = 'Sign in';
+}
+async function startOrChallengeSession(session) {
+  if (!session) { showGate('login'); return; }
+  let needsMfa = false;
+  try {
+    const { data: aal } = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
+    needsMfa = !!(aal && aal.nextLevel === 'aal2' && aal.currentLevel !== 'aal2');
+  } catch (e) {}
+  if (needsMfa) {
+    showGate('mfa');
+    mfaFactorId = null;
+    $('#mfaIntro').textContent = 'Enter the 6-digit code from your authenticator app to finish signing in.';
+    $('#mfaCode').value = '';
+    $('#mfaMsg').textContent = '';
+    setTimeout(() => $('#mfaCode').focus(), 50);
+    return;
+  }
+  await enter(session.user);
+}
+async function verifyMfaCode() {
+  const code = String($('#mfaCode').value || '').replace(/\D/g, '');
+  if (code.length !== 6) { $('#mfaMsg').textContent = 'Enter the 6-digit code from your app.'; return; }
+  const btn = $('#mfaVerifyBtn');
+  btn.disabled = true; btn.textContent = 'Verifying…'; $('#mfaMsg').textContent = '';
+  try {
+    const { data: factors, error: listError } = await sb.auth.mfa.listFactors();
+    if (listError) throw listError;
+    const all = (factors && factors.totp) || [];
+    const factor = all.find(f => f.status === 'verified') || all[0];
+    if (!factor) throw new Error('No authenticator app is enrolled for this account.');
+    const { data: challenge, error: challengeError } = await sb.auth.mfa.challenge({ factorId: factor.id });
+    if (challengeError) throw challengeError;
+    const { error: verifyError } = await sb.auth.mfa.verify({ factorId: factor.id, challengeId: challenge.id, code });
+    if (verifyError) throw verifyError;
+    const { data } = await sb.auth.getSession();
+    await startOrChallengeSession(data.session);
+  } catch (e) {
+    $('#mfaMsg').textContent = friendlyAuthError(e);
+  } finally {
+    btn.disabled = false; btn.textContent = 'Verify code';
+  }
 }
 async function boot() {
+  const params = new URLSearchParams(window.location.search);
+  pendingNotice = params.get('notice') || '';
   showGate('checking');
   watchIdle();
   if (!SUPABASE_URL || !SUPABASE_KEY || !window.supabase || typeof window.supabase.createClient !== 'function') {
@@ -547,54 +733,106 @@ async function boot() {
   }
   sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
   const { data } = await sb.auth.getSession();
-  if (!data.session) { showGate('login'); return; }
-  await enter(data.session.user);
+  await startOrChallengeSession(data.session);
   const sub = sb.auth.onAuthStateChange((event, session) => {
     if (event === 'SIGNED_OUT' || !session) { clearTimeout(idleTimer); if (!denyMode) showGate('login'); }
-    else if (event === 'TOKEN_REFRESHED') currentUser = session.user;
+    else if (event === 'TOKEN_REFRESHED' && session) currentUser = session.user;
   });
   authUnsub = sub && sub.data && sub.data.subscription ? sub.data.subscription : null;
 }
 $('#loginBtn').onclick = async () => {
   denyMode = false;
-  $('#loginMsg').textContent = '';
-  const { data, error } = await sb.auth.signInWithPassword({ email: $('#email').value.trim(), password: $('#password').value });
-  if (error) { $('#loginMsg').textContent = error.message; return; }
-  await enter(data.user);
+  $('#loginMsg').textContent = ''; $('#loginHint').textContent = '';
+  $('#loginMsg').style.color = 'var(--red)';
+  await applyLoginCooldown();
+  const btn = $('#loginBtn');
+  btn.disabled = true; btn.textContent = 'Signing in…';
+  try {
+    const { data, error } = await sb.auth.signInWithPassword({
+      email: $('#email').value.trim(), password: $('#password').value
+    });
+    if (error) throw error;
+    failedLogins = 0; loginCooldownUntil = 0;
+    btn.disabled = false; btn.textContent = 'Sign in';
+    await startOrChallengeSession(data.session);
+  } catch (e) {
+    failedLogins += 1;
+    loginCooldownUntil = Date.now() + Math.min(30000, 1000 * Math.pow(2, Math.min(failedLogins - 1, 5)));
+    $('#loginMsg').textContent = friendlyAuthError(e);
+    if (failedLogins >= 3) {
+      $('#loginHint').textContent = 'Repeated failures slow down sign-in. Ask the owner to enable Supabase Auth rate limits and CAPTCHA under Authentication → Protection.';
+    }
+    btn.disabled = false; btn.textContent = 'Sign in';
+    applyLoginCooldown();
+  }
+};
+$('#forgotBtn').onclick = async () => {
+  const email = $('#email').value.trim();
+  if (!email) { $('#loginMsg').textContent = 'Enter your email above, then choose Forgot password?.'; return; }
+  const btn = $('#forgotBtn'); btn.disabled = true; btn.textContent = 'Sending…';
+  $('#loginMsg').style.color = 'var(--muted)';
+  try {
+    const redirectTo = new URL('reset-password.html', window.location.href).toString();
+    const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo });
+    $('#loginMsg').textContent = error ? friendlyAuthError(error) : 'If that account exists, a password reset link is on its way.';
+  } finally {
+    btn.disabled = false; btn.textContent = 'Forgot password?';
+  }
+};
+$('#deniedBackBtn').onclick = () => { denyMode = false; showGate('login'); };
+$('#mfaVerifyBtn').onclick = verifyMfaCode;
+$('#mfaCancelBtn').onclick = async () => {
+  if (sb) await sb.auth.signOut({ scope: 'local' }).catch(() => {});
+  denyMode = false; showGate('login');
 };
 $('#logout').onclick = async () => {
   denyMode = false;
-  clearTimeout(idleTimer);
-  if (authUnsub) { try { authUnsub(); } catch (e) {} authUnsub = null; }
-  if (sb && liveChannel) { try { sb.removeChannel(liveChannel); } catch (e) {} liveChannel = null; }
-  if (sb) await sb.auth.signOut();
+  if (sb) await sb.auth.signOut({ scope: 'local' }).catch(() => {});
   showGate('login');
 };
 
 async function enter(user) {
   /* No admin UI, no section markup and no table data exist in the DOM before
      this role check passes: the app wrapper starts hidden. */
-  const { data: p, error } = await sb.from('profiles').select('role,full_name').eq('id', user.id).maybeSingle();
-  if (error) {
-    deny('Could not verify your access right now. Please try again later.');
+  const { data: p, error } = await sb.from('profiles')
+    .select('role,full_name,email,phone,is_active,must_set_password,last_login,created_at')
+    .eq('id', user.id).maybeSingle();
+  if (error || !p || !p.is_active || !STAFF_ROLES.has(p.role)) {
+    deny('Only authorised and active AURELIA staff can use this portal.');
     return;
   }
-  if (!p || p.role !== 'admin') {
-    deny('Only the three owner accounts can use this portal.');
-    return;
-  }
+  if (p.must_set_password) { window.location.href = 'reset-password.html?setup=1'; return; }
   currentUser = user;
+  currentProfile = p;
   denyMode = false;
+  applyRoleGates();
   $('#gate').classList.add('hidden');
   $('#app').classList.remove('hidden');
-  $('#who').textContent = user.email;
+  $('#who').textContent = p.full_name || user.email || 'Staff';
   clearTimeout(idleTimer);
-  idleTimer = setTimeout(expire, IDLE_MS);
-  await loadAll(); go('overview'); subscribe();
+  idleTimer = setTimeout(expire, idleMs());
+  watchSession();
+  await sb.rpc('record_staff_login').catch(() => {});
+  await loadAll();
+  go(p.role === 'kitchen' ? 'orders' : 'overview');
+  subscribe();
+  if (pendingNotice === 'password-updated') { toast('Password updated successfully.'); pendingNotice = ''; }
 }
 
 /* ---------- data ---------- */
 async function loadAll() {
+  /* Kitchen users only need orders. Even if they force another view, RLS
+     prevents other data from being loaded. */
+  if (currentProfile && currentProfile.role === 'kitchen') {
+    const { data, error } = await sb.from('orders')
+      .select('*, order_items(*)').order('created_at', { ascending: false }).limit(500);
+    if (error) toast(error.message, true);
+    S.orders = data || [];
+    S.items = []; S.cats = []; S.res = []; S.msgs = []; S.coupons = [];
+    S.audit = []; S.owners = []; S.profiles = []; S.staff = [];
+    badges();
+    return;
+  }
   const q = [
     sb.from('orders').select('*, order_items(*)').order('created_at', { ascending: false }).limit(500),
     sb.from('menu_items').select('*').order('name'),
@@ -604,19 +842,34 @@ async function loadAll() {
     sb.from('coupons').select('*').order('created_at', { ascending: false }),
     sb.from('audit_log').select('*').order('created_at', { ascending: false }).limit(200),
     sb.from('owner_contacts').select('*').order('created_at'),
-    sb.from('profiles').select('id,full_name,role').order('full_name').limit(200)
+    sb.from('profiles').select('id,full_name,role,email').order('full_name').limit(200),
+    sb.from('profiles').select('id,full_name,email,role,is_active,last_login,created_at').order('created_at', { ascending: false }).limit(500)
   ];
-  const [o, m, c, r, g, cp, al, oc, pr] = await Promise.all(q);
-  [o, m, c, r, g, cp, al, oc, pr].forEach(x => { if (x.error) toast(x.error.message, true); });
+  const [o, m, c, r, g, cp, al, oc, pr, st] = await Promise.all(q);
+  [o, m, c, r, g, cp, al, oc, pr, st].forEach(x => { if (x.error) toast(x.error.message, true); });
   S.orders = o.data || []; S.items = m.data || []; S.cats = c.data || [];
   S.res = r.data || []; S.msgs = g.data || []; S.coupons = cp.data || [];
   S.audit = al.data || []; S.owners = oc.data || []; S.profiles = pr.data || [];
+  S.staff = st.data || [];
   badges();
+}
+async function refreshStaff() {
+  const { data, error } = await sb.from('profiles')
+    .select('id,full_name,email,role,is_active,last_login,created_at')
+    .order('created_at', { ascending: false }).limit(500);
+  if (error) { toast(error.message, true); return; }
+  S.staff = data || [];
+  render();
 }
 async function refreshOrders() {
   const { data, error } = await sb.from('orders').select('*, order_items(*)').order('created_at', { ascending: false }).limit(500);
   if (error) { toast(error.message, true); return; }
   S.orders = data || []; badges(); render();
+}
+async function refreshReservations() {
+  const { data, error } = await sb.from('reservations').select('*').order('created_at', { ascending: false });
+  if (error) { toast(error.message, true); return; }
+  S.res = data || []; badges(); render();
 }
 function subscribe() {
   if (liveChannel) { try { sb.removeChannel(liveChannel); } catch (e) {} }
@@ -627,8 +880,13 @@ function subscribe() {
     .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'orders' }, p => {
       toast('Order ' + (p.new.order_no || '') + ' → ' + label(p.new.status));
       refreshOrders();
-    })
-    .subscribe();
+    });
+  if (currentProfile && currentProfile.role !== 'kitchen') {
+    liveChannel.on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'reservations' }, p => {
+      toast('New reservation from ' + (p.new.name || 'a guest')); beep(); refreshReservations();
+    });
+  }
+  liveChannel.subscribe();
 }
 function badges() {
   const set = (id, n) => { const e = $(id); if (!e) return; e.textContent = n; e.classList.toggle('hidden', !n); };
@@ -638,13 +896,19 @@ function badges() {
 }
 
 /* ---------- navigation ---------- */
-const VIEWS = ['overview','orders','reports','menu','categories','reservations','messages','coupons','owners','activity'];
+const VIEWS = ['overview','orders','reports','menu','categories','reservations','messages','coupons','owners','activity','staff','account'];
 const RENDERERS = {
   overview: rOverview, orders: rOrders, reports: rReports, menu: rMenu, categories: rCats,
-  reservations: rRes, messages: rMsgs, coupons: rCoupons, owners: rOwners, activity: rActivity
+  reservations: rRes, messages: rMsgs, coupons: rCoupons, owners: rOwners, activity: rActivity,
+  staff: rStaff, account: rAccount
 };
 document.querySelectorAll('.nav').forEach(b => b.onclick = () => go(b.dataset.view));
 function go(v) {
+  const allowed = allowedViews();
+  if (!allowed.includes(v)) {
+    if (v && v !== 'overview') toast('That page is not available for your role.');
+    v = currentProfile && currentProfile.role === 'kitchen' ? 'orders' : 'overview';
+  }
   view = VIEWS.indexOf(v) === -1 ? 'overview' : v;
   document.querySelectorAll('.nav').forEach(b => b.classList.toggle('active', b.dataset.view === view));
   VIEWS.forEach(n => $('#v-' + n).classList.toggle('hidden', n !== view));
@@ -654,15 +918,15 @@ function render() { RENDERERS[view](); }
 
 /* ---------- overview ---------- */
 function rOverview() {
-  const today = new Date(), todayKey = dateKey(today);
+  const todayKey = dateKey(new Date());
   const live = liveOrders(S.orders);
   const unavailable = S.items.filter(i => !i.is_available);
   const todays = live.filter(o => orderKey(o) === todayKey);
-  const wkStart = weekStartOf(today), wkEnd = addDays(wkStart, 7);
-  const week = live.filter(o => { const k = orderKey(o); return k >= dateKey(wkStart) && k < dateKey(wkEnd); });
-  const mk = monthKeyOf(today), yk = String(today.getFullYear());
-  const month = live.filter(o => orderKey(o).slice(0, 7) === mk);
-  const year = live.filter(o => orderKey(o).slice(0, 4) === yk);
+  const wkStart = DT.karachiWeekStartKey(new Date()), wkEnd = DT.addDaysToKey(wkStart, 7);
+  const week = live.filter(o => { const k = orderKey(o); return k >= wkStart && k < wkEnd; });
+  const mk = monthKey(todayKey), yk = yearKey(todayKey);
+  const month = live.filter(o => monthKey(orderKey(o)) === mk);
+  const year = live.filter(o => yearKey(orderKey(o)) === yk);
   $('#v-overview').innerHTML = `
     <div class="top"><h2>Overview</h2>
       <div class="actions">
@@ -693,14 +957,14 @@ function rOverview() {
   $('#reload').onclick = async () => { await loadAll(); render(); toast('Refreshed'); };
   $('#printDaily').onclick = () => printDailyReport($('#reportDate').value);
 
-  const days = [...Array(14)].map((_, i) => addDays(today, i - 13));
-  const totals = days.map(d => sumOrders(live.filter(o => orderKey(o) === dateKey(d))));
+  const days = [...Array(14)].map((_, i) => DT.addDaysToKey(todayKey, i - 13));
+  const totals = days.map(k => sumOrders(live.filter(o => orderKey(o) === k)));
   const counts = STATUSES.map(s => S.orders.filter(o => o.status === s).length);
   Object.values(charts).forEach(c => { try { c.destroy(); } catch (e) {} });
   charts = {};
   if (window.Chart && $('#cSales') && $('#cStatus')) {
     const grid = { color: 'rgba(255,255,255,.06)' }, tick = { color: '#9a968c' };
-    charts.s = new Chart($('#cSales'), { type: 'line', data: { labels: days.map(d => d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })), datasets: [{ data: totals, borderColor: '#C9A24D', backgroundColor: 'rgba(201,162,77,.15)', fill: true, tension: .35 }] }, options: { maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { grid, ticks: tick }, y: { grid, ticks: tick, beginAtZero: true } } } });
+    charts.s = new Chart($('#cSales'), { type: 'line', data: { labels: days.map(k => DT.formatDateKey(k, 'short')), datasets: [{ data: totals, borderColor: '#C9A24D', backgroundColor: 'rgba(201,162,77,.15)', fill: true, tension: .35 }] }, options: { maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { grid, ticks: tick }, y: { grid, ticks: tick, beginAtZero: true } } } });
     charts.t = new Chart($('#cStatus'), { type: 'doughnut', data: { labels: STATUSES.map(label), datasets: [{ data: counts, backgroundColor: ['#C9A24D','#4f8cff','#e8a33d','#25D366','#8e6cf0','#2f9e6a','#e5534b'], borderWidth: 0 }] }, options: { maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { color: '#9a968c', boxWidth: 12 } } } } });
   }
 }
@@ -791,7 +1055,7 @@ function rReports() {
       </div>
     </div>
     <div class="box" style="margin-bottom:20px">
-      <div class="top" style="margin-bottom:12px"><h3>Earnings <span class="pill" id="reportPeriodBadge">${esc(S.earningsPeriod === 'custom' && S.earningsRange ? S.earningsRange.from + ' → ' + S.earningsRange.to : label(S.earningsPeriod))}</span></h3>
+      <div class="top" style="margin-bottom:12px"><h3>Earnings <span class="pill" id="reportPeriodBadge">${esc(S.earningsPeriod === 'custom' && S.earningsRange ? DT.formatDateKey(S.earningsRange.from) + ' → ' + DT.formatDateKey(S.earningsRange.to) : label(S.earningsPeriod))}</span></h3>
         <div class="actions">${['daily', 'weekly', 'monthly', 'yearly'].map(p => `<button class="btn sm ${S.earningsPeriod === p ? 'active' : ''}" data-earnings-period="${p}">${label(p)}</button>`).join('')}</div>
       </div>
       <div class="tools">
@@ -869,17 +1133,24 @@ function renderReportDetails() {
 /* ---------- orders ---------- */
 function ownerEmail(id) {
   if (currentUser && id === currentUser.id) return currentUser.email || 'You';
-  const p = S.profiles.find(x => x.id === id);
-  return p ? (p.full_name || 'Owner') : 'Owner';
+  const p = S.staff.find(x => x.id === id) || S.profiles.find(x => x.id === id);
+  return p ? (p.email || p.full_name || 'Staff') : 'Staff';
+}
+function orderItemsCell(o) {
+  const items = Array.isArray(o.order_items) ? o.order_items : [];
+  if (!items.length) return 'No item details saved';
+  const parts = items.slice(0, 2).map(i => (Number(i.quantity) || 0) + 'x ' + esc(String(i.item_name || i.name || 'Unknown dish')));
+  return parts.join(', ') + (items.length > 2 ? ' +' + (items.length - 2) + ' more' : '');
 }
 function ordersTable(list, full = true) {
   if (!list.length) return '<div class="empty">No orders yet.</div>';
-  return `<div class="tablewrap"><table><thead><tr><th>Order</th><th>Customer</th><th>Type</th><th>Total</th><th>Status</th><th>Handling</th><th>Time</th>${full ? '<th></th>' : ''}</tr></thead><tbody>${list.map(o => `
+  return `<div class="tablewrap"><table><thead><tr><th>Order</th><th>Customer</th><th>Items</th><th>Type</th><th>Total</th><th>Status</th><th>Handling</th><th>Time</th>${full ? '<th></th>' : ''}</tr></thead><tbody>${list.map(o => `
     <tr><td><b>${esc(o.order_no)}</b></td><td>${esc(o.customer_name)}<br><small style="color:var(--muted)">${esc(o.customer_phone)}</small></td>
+    <td style="max-width:220px;overflow-wrap:anywhere"><small style="color:var(--muted);display:block;line-height:1.35">${orderItemsCell(o)}</small></td>
     <td><span class="pill">${esc(label(o.order_type))}</span></td><td>${money(o.total)}</td>
     <td><select data-act="ostatus" data-id="${o.id}">${STATUSES.map(s => `<option value="${s}" ${s === o.status ? 'selected' : ''}>${label(s)}</option>`).join('')}</select></td>
-    <td>${o.handled_by ? esc(ownerEmail(o.handled_by)) + '<br><small style="color:var(--muted)">' + when(o.handled_at) + '</small>' : '<button class="btn sm" data-act="accept" data-id="' + o.id + '">Accept</button>'}</td>
-    <td>${when(o.created_at)}</td>${full ? `<td><button class="btn sm" data-act="oview" data-id="${o.id}">View</button></td>` : ''}</tr>`).join('')}</tbody></table></div>`;
+    <td>${o.handled_by ? esc(ownerEmail(o.handled_by)) + '<br><small style="color:var(--muted)">' + agoLabel(o.handled_at) + '</small>' : '<button class="btn sm" data-act="accept" data-id="' + o.id + '">Accept</button>'}</td>
+    <td title="${esc(fullWhen(o.created_at))}">${when(o.created_at)}<br><small style="color:var(--muted)">${agoLabel(o.created_at)}</small></td>${full ? `<td><button class="btn sm" data-act="oview" data-id="${o.id}">View</button></td>` : ''}</tr>`).join('')}</tbody></table></div>`;
 }
 function rOrders() {
   let list = S.orders;
@@ -893,24 +1164,39 @@ function rOrders() {
   $('#oSearch').oninput = e => { S.ordSearch = e.target.value; const pos = e.target.selectionStart; rOrders(); const i = $('#oSearch'); i.focus(); i.setSelectionRange(pos, pos); };
   $('#oFilter').onchange = e => { S.ordFilter = e.target.value; rOrders(); };
   $('#csv').onclick = () => {
-    const rows = [['Order','Customer','Phone','Type','Total','Status','Handling','Date']].concat(list.map(o => [o.order_no, o.customer_name, o.customer_phone, o.order_type, o.total, o.status, o.handled_by ? ownerEmail(o.handled_by) : '', o.created_at]));
+    const rows = [['Order','Customer','Phone','Type','Total','Status','Handling','Date (Asia/Karachi)','Raw UTC']].concat(list.map(o => [o.order_no, o.customer_name, o.customer_phone, o.order_type, o.total, o.status, o.handled_by ? ownerEmail(o.handled_by) : '', DT.formatCsvDateTime(o.created_at), o.created_at]));
     downloadCsv(rows, 'orders.csv');
   };
 }
-function orderModal(id) {
+async function orderModal(id) {
   const o = S.orders.find(x => x.id === id); if (!o) return;
   const wa = waPhone(o.customer_phone);
   const { coupon, notes } = splitNotes(o);
+  let history = [];
+  if (sb) {
+    const { data, error } = await sb.from('order_status_history')
+      .select('status,created_at,changed_by').eq('order_id', id).order('created_at', { ascending: true });
+    if (!error) history = data || [];
+  }
+  if (!history.length) history = [{ status: o.status, created_at: o.created_at, changed_by: null }];
+  const actor = (h, i) => h.changed_by ? ownerEmail(h.changed_by) : (i === 0 ? 'Customer' : 'System');
+  const timeline = `<div style="margin:18px 0 6px;padding:12px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.02)">
+    <b style="color:var(--gold)">Status history</b>
+    <div style="margin-top:10px;display:grid;gap:8px">${history.map((h, i) => `
+      <div style="display:flex;gap:10px;align-items:baseline"><span class="pill">${esc(label(h.status))}</span>
+      <span style="color:var(--muted)">${esc(fullWhen(h.created_at))} &middot; ${esc(actor(h, i))}</span></div>`).join('')}</div>
+  </div>`;
   openModal(`<h2 style="color:var(--gold)">${esc(o.order_no)}</h2>
-    <p style="color:var(--muted);margin:6px 0 14px">${when(o.created_at)} &middot; ${esc(label(o.order_type))} &middot; ${esc(label(o.payment_method))} &middot; ${esc(label(o.source))}</p>
+    <p style="color:var(--muted);margin:6px 0 14px">${fullWhen(o.created_at)} &middot; ${esc(label(o.order_type))} &middot; ${esc(label(o.payment_method))} &middot; ${esc(label(o.source))}</p>
     <p><b>${esc(o.customer_name)}</b> &middot; ${esc(o.customer_phone)}</p>
     ${o.address ? `<p style="margin-top:6px">Address: ${esc(o.address)}</p>` : ''}${notes ? `<p style="margin-top:6px">Notes: ${esc(notes)}</p>` : ''}
     <div class="screen-only" style="margin-top:16px"><label>Order status</label>
       <select data-act="ostatus-modal" data-id="${o.id}">${STATUSES.map(s => `<option value="${s}" ${s === o.status ? 'selected' : ''}>${label(s)}</option>`).join('')}</select></div>
+    ${timeline}
     <div style="margin:16px 0">${(o.order_items || []).map(i => `<div class="line">${dishPhoto(i.image_url, i.item_name)}<div style="flex:1"><b>${esc(i.item_name)}</b><br><small style="color:var(--muted)">Unit ${money(i.unit_price)} &middot; Qty ${i.quantity}</small></div><b>${money(i.line_total)}</b></div>`).join('')}</div>
     <p>Subtotal: ${money(o.subtotal)}<br>Delivery: ${money(o.delivery_fee)}<br>Discount: − ${money(o.discount)}${coupon ? ` <span class="pill">Coupon ${esc(coupon)}</span>` : ''}</p>
     <h3 style="margin:8px 0 18px;color:var(--gold)">Total: ${money(o.total)}</h3>
-    <p>${o.handled_by ? 'Accepted by ' + esc(ownerEmail(o.handled_by)) : 'Not yet accepted by an owner.'}</p>
+    <p>${o.handled_by ? 'Accepted by ' + esc(ownerEmail(o.handled_by)) + ' at ' + esc(fullWhen(o.handled_at)) : 'Not yet accepted by an owner.'}</p>
     <div class="actions"><a class="btn green sm" target="_blank" rel="noopener" href="https://wa.me/${wa}?text=${encodeURIComponent('Hello ' + o.customer_name + ', your order ' + o.order_no + ' from AURELIA is ' + label(o.status).toLowerCase() + '.')}" style="text-decoration:none">Message on WhatsApp</a>
     <button class="btn sm" data-act="print-receipt" data-id="${o.id}">Print receipt</button><button class="btn sm" data-act="close">Close</button></div>`);
 }
@@ -1052,21 +1338,22 @@ async function moveCat(id, dir) {
 /* ---------- reservations / messages / coupons ---------- */
 function rRes() {
   $('#v-reservations').innerHTML = `<div class="top"><h2>Reservations</h2></div>` + (S.res.length ? `<div class="tablewrap"><table><thead><tr><th>Guest</th><th>Date</th><th>Time</th><th>Guests</th><th>Notes</th><th>Status</th><th></th></tr></thead><tbody>${S.res.map(r => `
-    <tr><td><b>${esc(r.name)}</b><br><small style="color:var(--muted)">${esc(r.phone)}</small></td><td>${esc(r.reservation_date)}</td><td>${esc(String(r.reservation_time).slice(0, 5))}</td><td>${r.guests}</td><td>${esc(r.notes)}</td>
-    <td><select data-act="rstatus" data-id="${r.id}">${RES_STATUSES.map(s => `<option value="${s}" ${s === r.status ? 'selected' : ''}>${label(s)}</option>`).join('')}</select></td>
-    <td><a class="btn green sm" target="_blank" rel="noopener" style="text-decoration:none" href="https://wa.me/${waPhone(r.phone)}">WhatsApp</a></td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">No reservations yet.</div>');
+    <tr><td><b>${esc(r.name)}</b><br><small style="color:var(--muted)">${esc(r.phone)}</small></td><td>${esc(DT.formatReservationDate(r.reservation_date))}</td><td>${esc(DT.formatReservationTime(r.reservation_time))}</td><td>${r.guests}</td><td>${esc(r.notes)}</td>
+    <td>${RES_ACTIONS.map(([s, text]) => `<button class="btn sm${s === 'confirmed' ? ' green' : s === 'cancelled' ? ' red' : ''}" data-act="rset" data-id="${r.id}" data-status="${s}" ${s === r.status ? 'disabled' : ''}>${text}</button>`).join(' ')}</td>
+    <td><a class="btn sm" style="text-decoration:none" href="tel:${esc(String(r.phone || '').replace(/[^\d+]/g, ''))}">Call</a> <a class="btn green sm" target="_blank" rel="noopener" style="text-decoration:none" href="https://wa.me/${waPhone(r.phone)}">WhatsApp</a></td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">No reservations yet.</div>');
 }
 function rMsgs() {
   $('#v-messages').innerHTML = `<div class="top"><h2>Messages</h2></div>` + (S.msgs.length ? S.msgs.map(m => `
-    <div class="msgcard ${m.is_read ? '' : 'unread'}"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><b>${esc(m.name)} ${m.subject ? '· ' + esc(m.subject) : ''}</b><small style="color:var(--muted)">${when(m.created_at)}</small></div>
+    <div class="msgcard ${m.is_read ? '' : 'unread'}"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><b>${esc(m.name)} ${m.subject ? '· ' + esc(m.subject) : ''}</b><small style="color:var(--muted)" title="${esc(fullWhen(m.created_at))}">${agoLabel(m.created_at)}</small></div>
     <p style="margin:8px 0;white-space:pre-wrap">${esc(m.message)}</p><small style="color:var(--muted)">${esc(m.email)} ${esc(m.phone)}</small>
     <div class="actions" style="margin-top:10px">${m.is_read ? '' : `<button class="btn sm" data-act="mread" data-id="${m.id}">Mark read</button>`}
     ${m.phone ? `<a class="btn green sm" target="_blank" rel="noopener" style="text-decoration:none" href="https://wa.me/${waPhone(m.phone)}">WhatsApp</a>` : ''}
     <button class="btn sm red" data-act="mdelmsg" data-id="${m.id}">Delete</button></div></div>`).join('') : '<div class="empty">No messages yet.</div>');
 }
 function rCoupons() {
-  $('#v-coupons').innerHTML = `<div class="top"><h2>Coupons</h2><button class="btn gold" data-act="newcoupon">+ New coupon</button></div>` + (S.coupons.length ? `<div class="tablewrap"><table><thead><tr><th>Code</th><th>Discount</th><th>Min order</th><th>Used</th><th>Active</th><th></th></tr></thead><tbody>${S.coupons.map(c => `
+  $('#v-coupons').innerHTML = `<div class="top"><h2>Coupons</h2><button class="btn gold" data-act="newcoupon">+ New coupon</button></div>` + (S.coupons.length ? `<div class="tablewrap"><table><thead><tr><th>Code</th><th>Discount</th><th>Min order</th><th>Used</th><th>Expires</th><th>Active</th><th></th></tr></thead><tbody>${S.coupons.map(c => `
     <tr><td><b>${esc(c.code)}</b></td><td>${c.discount_type === 'percent' ? Number(c.discount_value) + '%' : money(c.discount_value)}</td><td>${money(c.min_order)}</td><td>${c.used_count}${c.max_uses ? ' / ' + c.max_uses : ''}</td>
+    <td>${c.expires_at ? esc(fullWhen(c.expires_at)) : 'No expiry'}</td>
     <td><input type="checkbox" class="switch" data-act="cactive" data-id="${c.id}" ${c.is_active ? 'checked' : ''}></td>
     <td><button class="btn sm red" data-act="delcoupon" data-id="${c.id}">Delete</button></td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">No coupons.</div>');
 }
@@ -1077,10 +1364,12 @@ function couponModal() {
     <div><label>Value</label><input name="discount_value" type="number" min="1" required></div></div>
     <div class="row2"><div><label>Minimum order (Rs.)</label><input name="min_order" type="number" min="0" value="0"></div>
     <div><label>Max uses (optional)</label><input name="max_uses" type="number" min="1"></div></div>
+    <label>Expires (Asia/Karachi time, optional)</label><input name="expires_at" type="datetime-local">
     <div class="actions" style="margin-top:20px"><button class="btn gold" type="submit">Create</button><button class="btn" type="button" data-act="close">Cancel</button></div></form>`);
   $('#cForm').onsubmit = async e => {
     e.preventDefault(); const f = new FormData(e.target);
-    const { error } = await sb.from('coupons').insert({ code: String(f.get('code')).trim().toUpperCase(), discount_type: f.get('discount_type'), discount_value: Number(f.get('discount_value')), min_order: Number(f.get('min_order') || 0), max_uses: f.get('max_uses') ? Number(f.get('max_uses')) : null });
+    const expiresAt = DT.parseDateTimeInput(String(f.get('expires_at') || ''));
+    const { error } = await sb.from('coupons').insert({ code: String(f.get('code')).trim().toUpperCase(), discount_type: f.get('discount_type'), discount_value: Number(f.get('discount_value')), min_order: Number(f.get('min_order') || 0), max_uses: f.get('max_uses') ? Number(f.get('max_uses')) : null, expires_at: expiresAt });
     if (error) return toast(error.message, true);
     closeModal(); toast('Coupon created');
     const { data } = await sb.from('coupons').select('*').order('created_at', { ascending: false }); S.coupons = data || []; render();
@@ -1090,15 +1379,16 @@ function couponModal() {
 /* ---------- owners (admin-only data via RLS) ---------- */
 function rOwners() {
   const rows = S.owners.map(o => {
-    const p = S.profiles.find(x => x.id === o.profile_id) || {};
+    const p = S.staff.find(x => x.id === o.profile_id) || S.profiles.find(x => x.id === o.profile_id) || {};
     const account = (currentUser && o.profile_id === currentUser.id)
       ? (currentUser.email || 'You')
-      : (p.full_name || 'Owner');
+      : (p.email || p.full_name || 'Owner');
     return { ...o, account };
   });
+  const activePrivileged = S.staff.filter(p => p.is_active && (p.role === 'admin' || p.role === 'owner')).length;
   $('#v-owners').innerHTML = `
-    <div class="top"><h2>Owners</h2><span class="pill">${rows.length} / 3</span></div>
-    <p class="note">This page cannot create a fourth admin. To add or replace an owner, create the Auth user and run the promotion SQL in <code>docs/OWNERS.md</code>.</p>
+    <div class="top"><h2>Owners</h2><span class="pill">${activePrivileged} / 5 active admins</span></div>
+    <p class="note">Invite new admins and kitchen staff from <b>Staff</b>. There is exactly one protected owner; assigning or replacing that role is done only in the Supabase SQL Editor as described in <code>docs/OWNERS.md</code>.</p>
     ${rows.length ? `<div class="tablewrap"><table><thead><tr><th>Owner</th><th>Account</th><th>WhatsApp</th><th>Notify</th><th></th></tr></thead><tbody>${rows.map(o => `
     <tr><td><b>${esc(o.display_name || 'Owner')}</b></td><td>${esc(o.account)}</td><td>${esc(o.whatsapp_number || '—')}</td>
     <td><input type="checkbox" class="switch" data-act="ownernotify" data-id="${o.profile_id}" ${o.notify_whatsapp ? 'checked' : ''}></td>
@@ -1134,8 +1424,322 @@ function rActivity() {
     <div class="top"><h2>Activity</h2><span class="pill">Last ${S.audit.length} events</span></div>
     <p class="note">Price, status, coupon and role changes are written by database triggers. This log is readable by admins only.</p>
     ${S.audit.length ? `<div class="tablewrap"><table><thead><tr><th>When</th><th>Action</th><th>Table</th><th>Record</th><th>Details</th></tr></thead><tbody>${S.audit.map(a => `
-    <tr><td>${when(a.created_at)}</td><td><span class="pill">${esc(label(a.action))}</span></td><td>${esc(a.table_name)}</td>
+    <tr><td title="${esc(fullWhen(a.created_at))}">${agoLabel(a.created_at)}</td><td><span class="pill">${esc(label(a.action))}</span></td><td>${esc(a.table_name)}</td>
     <td><code>${esc(a.record_id || '—')}</code></td><td><code>${esc(JSON.stringify(a.details || {}))}</code></td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">No activity recorded yet.</div>'}`;
+}
+
+/* ---------- staff (admin/owner only; the server repeats every check) ---------- */
+function isSelf(p) { return !!(currentUser && p && p.id === currentUser.id); }
+function staffLocked(p) { return p.role === 'owner' || isSelf(p); }
+function rStaff() {
+  if (!currentProfile || !['admin', 'owner'].includes(currentProfile.role)) {
+    $('#v-staff').innerHTML = '<div class="empty">Only admins can manage staff.</div>';
+    return;
+  }
+  const q = S.staffSearch.trim().toLowerCase();
+  const rows = S.staff.filter(p => !q || [p.full_name, p.email, roleLabel(p.role)]
+    .some(v => String(v || '').toLowerCase().includes(q)));
+  const activePrivileged = S.staff.filter(p => p.is_active && (p.role === 'admin' || p.role === 'owner')).length;
+  $('#v-staff').innerHTML = `
+    <div class="top"><h2>Staff</h2><div class="actions">
+      <span class="pill">${activePrivileged} / 5 active admins</span>
+      <button class="btn gold" data-act="invite">+ Invite staff</button>
+    </div></div>
+    <p class="note">Each person signs in with their own account. Roles and active status are enforced by the database, never by this page. You cannot change your own account or the protected owner.</p>
+    <div class="tools"><input id="staffSearch" placeholder="Search name, email or role" value="${esc(S.staffSearch)}"></div>
+    ${rows.length ? `<div class="tablewrap"><table><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th>Last login</th><th>Added</th><th></th></tr></thead><tbody>${rows.map(p => {
+      const locked = staffLocked(p);
+      return `<tr>
+        <td><b>${esc(p.full_name || 'Unnamed staff')}</b>${isSelf(p) ? '<br><small style="color:var(--muted)">You</small>' : ''}</td>
+        <td>${esc(p.email || '—')}${p.must_set_password ? '<br><small style="color:var(--gold)">Setup pending</small>' : ''}</td>
+        <td>${p.role === 'owner'
+          ? '<span class="pill ok">Owner</span>'
+          : `<select data-act="staffrole" data-id="${esc(p.id)}" ${locked ? 'disabled' : ''} aria-label="Role for ${esc(p.full_name || p.email || 'staff')}">
+              ${['customer', 'admin', 'kitchen'].map(r => `<option value="${r}" ${p.role === r ? 'selected' : ''}>${roleLabel(r)}</option>`).join('')}
+            </select>`}</td>
+        <td><span class="pill ${p.is_active ? 'ok' : 'off'}">${p.is_active ? 'Active' : 'Disabled'}</span>
+          <label class="fineprint" style="display:block;margin-top:6px"><input type="checkbox" class="switch" data-act="staffactive" data-id="${esc(p.id)}" ${p.is_active ? 'checked' : ''} ${locked ? 'disabled' : ''}> Enabled</label></td>
+        <td>${p.last_login ? esc(fullWhen(p.last_login)) : 'Never'}</td>
+        <td>${esc(fullWhen(p.created_at))}</td>
+        <td>${locked ? '—' : `<button class="btn sm red" data-act="staffremove" data-id="${esc(p.id)}">Remove</button>`}</td>
+      </tr>`;
+    }).join('')}</tbody></table></div>` : '<div class="empty">No staff accounts found.</div>'}`;
+  $('#staffSearch').oninput = e => {
+    S.staffSearch = e.target.value;
+    const pos = e.target.selectionStart;
+    rStaff();
+    const input = $('#staffSearch');
+    if (input) { input.focus(); input.setSelectionRange(pos, pos); }
+  };
+}
+function inviteModal() {
+  openModal(`<h2 style="color:var(--gold)">Invite staff</h2>
+    <p class="fineprint" style="margin-bottom:14px">Supabase emails the invitation link. The invited person chooses their own password; no temporary password is created or shared.</p>
+    <form id="inviteForm">
+      <label>Full name</label><input name="full_name" required maxlength="120" autocomplete="name" placeholder="e.g. Ayesha Khan">
+      <label>Email</label><input name="email" type="email" required autocomplete="email" placeholder="name@example.com">
+      <label>Role</label><select name="role">
+        <option value="admin">Admin — full dashboard</option>
+        <option value="kitchen">Kitchen — orders only</option>
+      </select>
+      <div class="msg" id="inviteMsg"></div>
+      <details class="fineprint"><summary>Email not sending? Manual fallback</summary>
+        Configure Email/SMTP in Supabase, or add the user in <b>Supabase Dashboard → Authentication → Users → Add user</b>. Then return here to set their role and ask them to use <b>Forgot password?</b> to choose their own password.
+      </details>
+      <div class="actions" style="margin-top:20px"><button class="btn gold" type="submit">Send invitation</button><button class="btn" type="button" data-act="close">Cancel</button></div>
+    </form>`);
+  $('#inviteForm').onsubmit = async e => {
+    e.preventDefault();
+    const f = new FormData(e.target);
+    const btn = e.target.querySelector('button[type="submit"]');
+    btn.disabled = true; btn.textContent = 'Sending…';
+    $('#inviteMsg').style.color = 'var(--red)';
+    $('#inviteMsg').textContent = '';
+    try {
+      const out = await callStaffFunction('invite-staff', {
+        full_name: String(f.get('full_name')).trim(),
+        email: String(f.get('email')).trim(),
+        role: String(f.get('role'))
+      });
+      closeModal();
+      toast(out.message || 'Invitation sent');
+      await refreshStaff();
+    } catch (err) {
+      $('#inviteMsg').textContent = friendlyAuthError(err);
+      if (err.code === 'EMAIL_NOT_CONFIGURED') $('#inviteMsg').style.color = 'var(--gold)';
+      btn.disabled = false; btn.textContent = 'Send invitation';
+    }
+  };
+}
+function removeStaffModal(id) {
+  const p = S.staff.find(x => x.id === id);
+  if (!p || staffLocked(p)) return;
+  openModal(`<h2 style="color:var(--red)">Remove staff account</h2>
+    <p class="fineprint">This permanently deletes <b>${esc(p.full_name || p.email || 'this account')}</b>, signs them out everywhere and cannot be undone. Order history is preserved.</p>
+    <form id="removeStaffForm">
+      <label>Type <b>${esc(p.email || 'their email')}</b> to confirm</label>
+      <input id="removeStaffConfirm" autocomplete="off" required>
+      <div class="msg" id="removeStaffMsg"></div>
+      <div class="actions" style="margin-top:20px"><button class="btn red" type="submit">Remove permanently</button><button class="btn" type="button" data-act="close">Cancel</button></div>
+    </form>`);
+  $('#removeStaffForm').onsubmit = async e => {
+    e.preventDefault();
+    const typed = String($('#removeStaffConfirm').value || '').trim().toLowerCase();
+    if (typed !== String(p.email || '').trim().toLowerCase()) {
+      $('#removeStaffMsg').textContent = 'The email does not match. Nothing was removed.';
+      return;
+    }
+    const btn = e.target.querySelector('button[type="submit"]');
+    btn.disabled = true; btn.textContent = 'Removing…';
+    try {
+      const out = await callStaffFunction('manage-staff', { action: 'remove', user_id: id, confirm: true });
+      closeModal(); toast(out.message || 'Staff account removed'); await refreshStaff();
+    } catch (err) {
+      $('#removeStaffMsg').textContent = friendlyAuthError(err);
+      btn.disabled = false; btn.textContent = 'Remove permanently';
+    }
+  };
+}
+
+/* ---------- my account ---------- */
+async function rAccount() {
+  if (!currentProfile || !currentUser) return;
+  let factors = [], mfaError = null;
+  if (sb && sb.auth.mfa && sb.auth.mfa.listFactors) {
+    try {
+      const result = await sb.auth.mfa.listFactors();
+      factors = (result.data && result.data.totp) || [];
+      mfaError = result.error;
+    } catch (err) {
+      mfaError = err;
+    }
+  }
+  const verified = factors.find(f => f.status === 'verified');
+  const mfaHtml = mfaError
+    ? '<p class="fineprint">Two-step verification status could not be checked right now.</p>'
+    : verified
+      ? `<p class="pill ok">Enabled</p><p class="fineprint">A code from your authenticator app is required on every sign-in.</p>
+         <button class="btn sm red" id="mfaDisableBtn" style="margin-top:12px">Disable two-step verification</button>`
+      : `<p class="fineprint">No authenticator app is enrolled yet. Adding one is optional but strongly recommended for admin accounts.</p>
+         <button class="btn sm" id="mfaEnableBtn" style="margin-top:12px">Enable two-step verification</button>`;
+  $('#v-account').innerHTML = `
+    <div class="top"><h2>My Account</h2><span class="pill">${esc(roleLabel(currentProfile.role))}</span></div>
+    <div class="account-grid">
+      <div class="card">
+        <h3 style="color:var(--gold);margin-bottom:14px">Profile</h3>
+        <form id="profileForm">
+          <label>Full name</label><input name="full_name" required maxlength="120" autocomplete="name" value="${esc(currentProfile.full_name || '')}">
+          <label>Phone</label><input name="phone" autocomplete="tel" value="${esc(currentProfile.phone || '')}" placeholder="923XXXXXXXXX">
+          <label>Email</label><input value="${esc(currentProfile.email || currentUser.email || '')}" disabled>
+          <p class="fineprint">Email changes are handled in Supabase Authentication to protect sign-in identity.</p>
+          <div class="msg" id="profileMsg"></div>
+          <button class="btn gold" type="submit" style="margin-top:14px">Save profile</button>
+        </form>
+      </div>
+      <div class="card">
+        <h3 style="color:var(--gold);margin-bottom:14px">Session</h3>
+        <p class="fineprint">Signed in as <b>${esc(currentUser.email || '')}</b></p>
+        <label style="margin-top:14px">Automatically sign out after</label>
+        <select id="idleSelect">${IDLE_CHOICES.map(m => `<option value="${m}" ${idleMinutes() === m ? 'selected' : ''}>${m} minutes</option>`).join('')}</select>
+        <p class="fineprint">Any keyboard, click, scroll or touch activity resets the timer. This setting is stored only in this browser.</p>
+        <button class="btn sm red" id="signOutAllBtn" style="margin-top:14px">Sign out of all devices</button>
+      </div>
+      <div class="card">
+        <h3 style="color:var(--gold);margin-bottom:14px">Change password</h3>
+        <form id="passwordForm">
+          <label>Current password</label><input name="current_password" type="password" required autocomplete="current-password">
+          <label>New password</label><input id="pwNew" name="new_password" type="password" required minlength="10" autocomplete="new-password">
+          <div class="meter" id="pwMeter"><i></i></div><div class="meter-label" id="pwText"></div>
+          <label>Confirm new password</label><input name="confirm_password" type="password" required minlength="10" autocomplete="new-password">
+          <div class="msg" id="passwordMsg"></div>
+          <p class="fineprint">Use at least 10 characters with both letters and numbers. Reusing a recent password may be rejected by Supabase.</p>
+          <button class="btn gold" type="submit" style="margin-top:14px">Update password</button>
+        </form>
+      </div>
+      <div class="card">
+        <h3 style="color:var(--gold);margin-bottom:14px">Two-step verification</h3>
+        <div id="mfaStatus">${mfaHtml}</div>
+      </div>
+    </div>`;
+  $('#profileForm').onsubmit = async e => {
+    e.preventDefault();
+    const f = new FormData(e.target);
+    const fullName = String(f.get('full_name') || '').trim();
+    const phone = String(f.get('phone') || '').trim();
+    const btn = e.target.querySelector('button[type="submit"]');
+    btn.disabled = true; btn.textContent = 'Saving…';
+    try {
+      const { error } = await sb.from('profiles').update({
+        full_name: fullName, phone: phone || null, updated_at: new Date().toISOString()
+      }).eq('id', currentUser.id);
+      if (error) throw error;
+      currentProfile.full_name = fullName;
+      currentProfile.phone = phone || null;
+      $('#who').textContent = fullName || currentUser.email || 'Staff';
+      $('#profileMsg').style.color = 'var(--green)';
+      $('#profileMsg').textContent = 'Profile saved.';
+      toast('Profile saved');
+    } catch (err) {
+      $('#profileMsg').style.color = 'var(--red)';
+      $('#profileMsg').textContent = friendlyAuthError(err);
+    } finally {
+      btn.disabled = false; btn.textContent = 'Save profile';
+    }
+  };
+  $('#idleSelect').onchange = e => {
+    const m = Number(e.target.value);
+    if (!IDLE_CHOICES.includes(m)) return;
+    localStorage.setItem(IDLE_KEY, String(m));
+    clearTimeout(idleTimer);
+    if (!$('#app').classList.contains('hidden')) idleTimer = setTimeout(expire, idleMs());
+    toast('Auto sign-out set to ' + m + ' minutes.');
+  };
+  $('#signOutAllBtn').onclick = async () => {
+    if (!confirm('Sign out here and on every other device? You will need to sign in again.')) return;
+    const { error } = await sb.auth.signOut({ scope: 'global' });
+    if (error) { toast(friendlyAuthError(error), true); return; }
+    denyMode = false; currentProfile = null; showGate('login');
+    $('#loginMsg').style.color = 'var(--muted)';
+    $('#loginMsg').textContent = 'You were signed out of all devices.';
+  };
+  const paint = () => paintStrength('#pwNew', '#pwMeter i', '#pwText');
+  ['#pwNew'].forEach(sel => { $(sel).oninput = paint; });
+  paint();
+  $('#passwordForm').onsubmit = async e => {
+    e.preventDefault();
+    const f = new FormData(e.target);
+    const current = String(f.get('current_password') || '');
+    const next = String(f.get('new_password') || '');
+    const confirmNext = String(f.get('confirm_password') || '');
+    if (!passwordStrength(next).valid) {
+      $('#passwordMsg').style.color = 'var(--red)';
+      $('#passwordMsg').textContent = 'Use at least 10 characters with both letters and numbers.';
+      return;
+    }
+    if (next !== confirmNext) {
+      $('#passwordMsg').style.color = 'var(--red)';
+      $('#passwordMsg').textContent = 'The new passwords do not match.';
+      return;
+    }
+    const btn = e.target.querySelector('button[type="submit"]');
+    btn.disabled = true; btn.textContent = 'Updating…';
+    $('#passwordMsg').textContent = '';
+    try {
+      const { error } = await sb.auth.updateUser({ password: next, current_password: current });
+      if (error) throw error;
+      e.target.reset(); paint();
+      $('#passwordMsg').style.color = 'var(--green)';
+      $('#passwordMsg').textContent = 'Password updated. Your other sessions may need to sign in again.';
+      toast('Password updated');
+    } catch (err) {
+      $('#passwordMsg').style.color = 'var(--red)';
+      $('#passwordMsg').textContent = friendlyAuthError(err);
+    } finally {
+      btn.disabled = false; btn.textContent = 'Update password';
+    }
+  };
+  const enable = $('#mfaEnableBtn');
+  if (enable) enable.onclick = mfaEnrollModal;
+  const disable = $('#mfaDisableBtn');
+  if (disable) disable.onclick = async () => {
+    if (!verified) return;
+    if (!confirm('Disable two-step verification for your account?')) return;
+    disable.disabled = true; disable.textContent = 'Disabling…';
+    try {
+      const { error } = await sb.auth.mfa.unenroll({ factorId: verified.id });
+      if (error) throw error;
+      toast('Two-step verification disabled');
+      await rAccount();
+    } catch (err) {
+      toast(friendlyAuthError(err), true);
+      disable.disabled = false; disable.textContent = 'Disable two-step verification';
+    }
+  };
+}
+async function mfaEnrollModal() {
+  try {
+    const existing = await sb.auth.mfa.listFactors();
+    if (existing.error) throw existing.error;
+    const old = (existing.data && existing.data.totp) || [];
+    for (const factor of old) {
+      if (factor.status !== 'verified') await sb.auth.mfa.unenroll({ factorId: factor.id });
+    }
+    const { data, error } = await sb.auth.mfa.enroll({
+      factorType: 'totp', friendlyName: 'AURELIA staff account'
+    });
+    if (error) throw error;
+    mfaEnrollment = data;
+    openModal(`<h2 style="color:var(--gold)">Set up two-step verification</h2>
+      <p class="fineprint">Scan this QR code with Google Authenticator, Microsoft Authenticator, 1Password or another TOTP app, then enter the 6-digit code.</p>
+      <div class="qrbox"><img src="${esc(data.totp.qr_code)}" alt="Authenticator QR code"></div>
+      <p class="fineprint">Can’t scan? Enter this secret manually:</p>
+      <div class="secretbox">${esc(data.totp.secret)}</div>
+      <label style="margin-top:14px">6-digit code</label>
+      <input id="mfaEnrollCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456">
+      <div class="msg" id="mfaEnrollMsg"></div>
+      <div class="actions" style="margin-top:20px"><button class="btn gold" id="mfaEnrollVerify">Verify and enable</button><button class="btn" type="button" data-act="close">Cancel</button></div>`);
+    $('#mfaEnrollVerify').onclick = async () => {
+      const code = String($('#mfaEnrollCode').value || '').replace(/\D/g, '');
+      if (code.length !== 6) { $('#mfaEnrollMsg').textContent = 'Enter the 6-digit code from your app.'; return; }
+      const btn = $('#mfaEnrollVerify');
+      btn.disabled = true; btn.textContent = 'Verifying…';
+      $('#mfaEnrollMsg').textContent = '';
+      try {
+        const challenge = await sb.auth.mfa.challenge({ factorId: data.id });
+        if (challenge.error) throw challenge.error;
+        const verified = await sb.auth.mfa.verify({ factorId: data.id, challengeId: challenge.data.id, code });
+        if (verified.error) throw verified.error;
+        closeModal(); mfaEnrollment = null;
+        toast('Two-step verification enabled');
+        await rAccount();
+      } catch (err) {
+        $('#mfaEnrollMsg').textContent = friendlyAuthError(err);
+        btn.disabled = false; btn.textContent = 'Verify and enable';
+      }
+    };
+  } catch (err) {
+    toast(friendlyAuthError(err), true);
+  }
 }
 
 /* ---------- delegated events ---------- */
@@ -1153,6 +1757,8 @@ document.addEventListener('click', async e => {
   else if (act === 'movecat') moveCat(id, b.dataset.dir);
   else if (act === 'newcoupon') couponModal();
   else if (act === 'editowner') ownerModal(id);
+  else if (act === 'invite') inviteModal();
+  else if (act === 'staffremove') removeStaffModal(id);
   else if (act === 'accept') {
     if (!confirm('Accept this order? The other owners will see that you are handling it.')) return;
     const { error } = await sb.from('orders')
@@ -1160,6 +1766,12 @@ document.addEventListener('click', async e => {
       .eq('id', id).is('handled_by', null);
     if (error) return toast(error.message, true);
     toast('Order accepted'); await refreshOrders();
+  }
+  else if (act === 'rset') {
+    const status = b.dataset.status;
+    const { error } = await sb.from('reservations').update({ status }).eq('id', id);
+    if (error) return toast(error.message, true);
+    toast('Reservation → ' + label(status)); await refreshReservations();
   }
   else if (act === 'mdel') {
     if (!confirm('Delete this dish? This cannot be undone.')) return;
@@ -1210,6 +1822,24 @@ document.addEventListener('change', async e => {
   else if (act === 'cactive') upd('coupons', { is_active: el.checked }, 'coupons');
   else if (act === 'catvisible') upd('categories', { is_active: el.checked }, 'cats');
   else if (act === 'ownernotify') upd('owner_contacts', { notify_whatsapp: el.checked }, 'owners');
+  else if (act === 'staffrole' || act === 'staffactive') {
+    const isRole = act === 'staffrole';
+    if (!isRole && !el.checked && !confirm('Disable this staff account? Their access is blocked immediately.')) {
+      render(); return;
+    }
+    el.disabled = true;
+    const body = isRole
+      ? { action: 'set_role', user_id: id, role: el.value }
+      : { action: 'set_active', user_id: id, active: el.checked };
+    try {
+      const out = await callStaffFunction('manage-staff', body);
+      toast(out.message || 'Staff account updated');
+      await refreshStaff();
+    } catch (err) {
+      toast(friendlyAuthError(err), true);
+      render();
+    }
+  }
 });
 
 boot();

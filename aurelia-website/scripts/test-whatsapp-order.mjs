@@ -202,6 +202,8 @@ win.AureliaSupabase = {
 
 const sandbox = Object.assign({}, globalThis, { window: win, document: doc, console });
 vm.createContext(sandbox);
+vm.runInContext(read("js/datetime.js"), sandbox, { filename: "js/datetime.js" });
+win.AureliaDateTime = sandbox.AureliaDateTime;
 vm.runInContext(read("js/config.js"), sandbox, { filename: "js/config.js" });
 vm.runInContext(read("js/whatsapp-order.js"), sandbox, { filename: "js/whatsapp-order.js" });
 (doc.listeners.DOMContentLoaded || []).forEach((handler) => handler());

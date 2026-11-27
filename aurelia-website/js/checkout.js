@@ -11,7 +11,9 @@
   "use strict";
 
   var A = window.Aurelia;
+  var DT = window.AureliaDateTime;
   if (!A) { console.error("Aurelia checkout.js requires main.js."); return; }
+  if (!DT) { console.error("Aurelia checkout.js requires datetime.js."); return; }
 
   var form = document.getElementById("checkoutForm");
   var summaryBox = document.getElementById("checkoutSummary");
@@ -79,10 +81,7 @@
   function makeOrderId() {
     var config = window.AURELIA_CONFIG || {};
     var prefix = config.orderNumberPrefix || "AUR";
-    var now = new Date();
-    var stamp = String(now.getFullYear()) +
-      String(now.getMonth() + 1).padStart(2, "0") +
-      String(now.getDate()).padStart(2, "0");
+    var stamp = DT.karachiDateKey(new Date()).replace(/-/g, "");
     var random = String(Math.floor(Math.random() * 9000) + 1000);
     return prefix + "-" + stamp + "-" + random;
   }

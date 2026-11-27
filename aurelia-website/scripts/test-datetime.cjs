@@ -40,5 +40,12 @@ assert.equal(range.endISO, '2026-11-26T19:00:00.000Z');
 
 const parsed = dt.parseDateTimeInput('26 Nov 2026, 7:31 PM');
 assert.equal(dt.formatDateTime(parsed), '26 Nov 2026, 7:31 PM');
+assert.equal(dt.formatDateTimeInput(parsed), '2026-11-26T19:31');
+assert.equal(dt.parseDateTimeInput('2026-11-26T19:31'), '2026-11-26T14:31:00.000Z');
+assert.equal(dt.parseDateTimeInput('2026-02-30T19:31'), null);
+assert.equal(dt.addDaysToKey('2026-11-26', 5), '2026-12-01');
+assert.equal(dt.addMonthsToKey('2026-11-26', 2), '2027-01-26');
+assert.equal(dt.karachiWeekStartKey('2026-11-26T14:31:00Z'), '2026-11-23');
+assert.equal(dt.karachiWeekday('2026-11-26T14:31:00Z'), 4);
 
 console.log('datetime helper tests passed');

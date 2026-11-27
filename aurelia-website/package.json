@@ -8,6 +8,7 @@
     "check": "node scripts/check-public-secrets.mjs",
     "db:check": "node scripts/check-supabase.mjs",
     "db:seed:live": "node scripts/generate-live-seed.mjs",
+    "test:datetime": "node scripts/test-datetime.cjs",
     "test:whatsapp-order": "node scripts/test-whatsapp-order.mjs"
   },
   "devDependencies": {

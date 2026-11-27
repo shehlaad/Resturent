@@ -23,6 +23,7 @@
   <script src="js/supabase-config.js" defer></script>
   <script src="js/supabase-client.js" defer></script>
   <script src="js/contact-details.js" defer></script>
+  <script src="js/datetime.js" defer></script>
   <script src="js/main.js" defer></script>
   <script src="js/menu-data.js" defer></script>
   <script src="js/cart.js" defer></script>
@@ -167,8 +168,9 @@
     "use strict";
     function tick() {
       document.querySelectorAll("[data-countdown]").forEach(function (box) {
-        var end = new Date(box.getAttribute("data-countdown")).getTime();
-        var diff = Math.max(0, end - Date.now());
+        var end = window.AureliaDateTime.parseDate(box.getAttribute("data-countdown"));
+        if (!end) return;
+        var diff = Math.max(0, end.getTime() - Date.now());
         var days = Math.floor(diff / 86400000);
         var hours = Math.floor((diff % 86400000) / 3600000);
         var mins = Math.floor((diff % 3600000) / 60000);

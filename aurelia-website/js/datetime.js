@@ -242,6 +242,15 @@
   function parseDateTimeInput(value) {
     var text = String(value == null ? '' : value).trim();
     if (!text || text === DASH) return null;
+    var localInput = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(text);
+    if (localInput) {
+      var ly = Number(localInput[1]), lm = Number(localInput[2]), ld = Number(localInput[3]);
+      var lh = Number(localInput[4]), lmin = Number(localInput[5]);
+      if (lm < 1 || lm > 12 || ld < 1 || ld > 31 || lh > 23 || lmin > 59) return null;
+      var maxDay = new Date(Date.UTC(ly, lm, 0)).getUTCDate();
+      if (ld > maxDay) return null;
+      return wallTimeToUtc(ly, lm, ld, lh, lmin, 0).toISOString();
+    }
     var m = /^(\d{1,2})\s+([A-Za-z]{3})\s+(\d{4}),?\s+(\d{1,2}):(\d{2})\s*([AP]M)$/i.exec(text);
     if (m) {
       var month = MONTHS.findIndex(function (name) { return name.toLowerCase() === m[2].toLowerCase(); });

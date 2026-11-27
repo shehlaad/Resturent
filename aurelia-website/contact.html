@@ -25,6 +25,7 @@
   <script src="js/api.js" defer></script>
   <script src="js/config.js" defer></script>
   <script src="js/contact-details.js" defer></script>
+  <script src="js/datetime.js" defer></script>
   <script src="js/main.js" defer></script>
   <script src="js/menu-data.js" defer></script>
   <script src="js/cart.js" defer></script>
@@ -443,13 +444,13 @@
               <caption class="sr-only">AURELIA opening hours from Monday to Sunday</caption>
               <thead><tr><th scope="col">Day</th><th scope="col">Hours</th></tr></thead>
               <tbody id="hoursBody">
-                <tr><th scope="row">Monday</th><td>12:30 – 22:30</td></tr>
-                <tr><th scope="row">Tuesday</th><td>12:30 – 22:30</td></tr>
-                <tr><th scope="row">Wednesday</th><td>12:30 – 22:30</td></tr>
-                <tr><th scope="row">Thursday</th><td>12:30 – 22:30</td></tr>
-                <tr><th scope="row">Friday</th><td>12:30 – 23:00</td></tr>
-                <tr><th scope="row">Saturday</th><td>12:00 – 23:00</td></tr>
-                <tr><th scope="row">Sunday</th><td>12:00 – 22:00</td></tr>
+                <tr><th scope="row">Monday</th><td>12:30 PM – 10:30 PM</td></tr>
+                <tr><th scope="row">Tuesday</th><td>12:30 PM – 10:30 PM</td></tr>
+                <tr><th scope="row">Wednesday</th><td>12:30 PM – 10:30 PM</td></tr>
+                <tr><th scope="row">Thursday</th><td>12:30 PM – 10:30 PM</td></tr>
+                <tr><th scope="row">Friday</th><td>12:30 PM – 11:00 PM</td></tr>
+                <tr><th scope="row">Saturday</th><td>12:00 PM – 11:00 PM</td></tr>
+                <tr><th scope="row">Sunday</th><td>12:00 PM – 10:00 PM</td></tr>
               </tbody>
             </table>
           </div>
@@ -568,6 +569,7 @@
 (function () {
   "use strict";
 
+  var DT = window.AureliaDateTime;
   var SUCCESS_MESSAGE = "Thank you, we'll reply within 24 hours";
 
   function getConfig() {
@@ -585,7 +587,7 @@
     var body = document.getElementById("hoursBody");
     if (!body) return;
 
-    var todayIndex = (new Date().getDay() + 6) % 7;
+    var todayIndex = DT.karachiWeekday(new Date()) - 1;
     body.textContent = "";
 
     hours.slice(0, 7).forEach(function (entry, index) {
@@ -604,7 +606,7 @@
       }
 
       var hoursCell = document.createElement("td");
-      hoursCell.textContent = entry.closed ? "Closed" : (entry.open + " – " + entry.close);
+      hoursCell.textContent = entry.closed ? "Closed" : (DT.formatReservationTime(entry.open) + " – " + DT.formatReservationTime(entry.close));
       row.appendChild(dayCell);
       row.appendChild(hoursCell);
       body.appendChild(row);

@@ -859,7 +859,7 @@
     initLightbox();
 
     var year = document.getElementById("year");
-    if (year) year.textContent = String(new Date().getFullYear());
+    if (year) year.textContent = String(window.AureliaDateTime.karachiYear());
     loadWhatsappOrdering();
   }
 

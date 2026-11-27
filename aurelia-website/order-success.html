@@ -23,6 +23,7 @@
   <script src="js/supabase-config.js" defer></script>
   <script src="js/supabase-client.js" defer></script>
   <script src="js/contact-details.js" defer></script>
+  <script src="js/datetime.js" defer></script>
   <script src="js/main.js" defer></script>
   <script src="js/menu-data.js" defer></script>
   <script src="js/cart.js" defer></script>
@@ -81,6 +82,7 @@
       <p class="body-copy" style="margin-inline:auto">Your order has reached the kitchen. We will send it out as soon as it is ready — you can follow every step from the tracking page.</p>
       <div class="order-chip" id="orderNumber">AUR-000000</div>
       <div class="success-meta">
+        <div><small>Placed</small><strong id="successPlaced">—</strong></div>
         <div><small>Estimated time</small><strong id="successEta">35 minutes</strong></div>
         <div><small>Order type</small><strong id="successType">Delivery</strong></div>
         <div><small>Order total</small><strong id="successTotal">—</strong></div>
@@ -124,6 +126,7 @@
     "use strict";
     document.addEventListener("DOMContentLoaded", function () {
       var A = window.Aurelia;
+      var DT = window.AureliaDateTime;
       var id = new URLSearchParams(window.location.search).get("id") || "";
       var orders = A.store.json("aurelia_orders", []);
       var order = null;
@@ -135,6 +138,7 @@
         var orderNo = order.order_no || order.id;
         var totals = order.totals || {};
         document.getElementById("orderNumber").textContent = orderNo;
+        document.getElementById("successPlaced").textContent = DT.formatDateTime(order.placedAt);
         document.getElementById("successEta").textContent = (order.eta || 35) + " minutes";
         document.getElementById("successType").textContent = order.type || "Delivery";
         document.getElementById("successTotal").textContent = A.formatPrice(totals.total || 0);

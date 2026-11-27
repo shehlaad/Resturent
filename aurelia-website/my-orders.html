@@ -25,6 +25,7 @@
   <script src="js/api.js" defer></script>
   <script src="js/config.js" defer></script>
   <script src="js/contact-details.js" defer></script>
+  <script src="js/datetime.js" defer></script>
   <script src="js/main.js" defer></script>
   <script src="js/menu-data.js" defer></script>
   <script src="js/cart.js" defer></script>
@@ -104,6 +105,7 @@
     "use strict";
     document.addEventListener("DOMContentLoaded", function () {
       var A = window.Aurelia;
+      var DT = window.AureliaDateTime;
       var orders = A.store.json("aurelia_orders", []);
       var grid = document.getElementById("ordersGrid");
       if (!Array.isArray(orders) || !orders.length) {
@@ -120,7 +122,7 @@
           return '<div class="order-line"><span>' + line.qty + ' × ' + A.escapeHtml(line.name) + '</span><span>' + A.formatPrice(line.unitPrice * line.qty) + '</span></div>';
         }).join("");
         return '<article class="order-card reveal">' +
-          '<div class="order-head"><div><span class="order-id">' + A.escapeHtml(order.id) + '</span><p class="form-note">' + new Date(order.placedAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) + ' · ' + A.escapeHtml(order.type) + '</p></div>' +
+          '<div class="order-head"><div><span class="order-id">' + A.escapeHtml(order.id) + '</span><p class="form-note">' + A.escapeHtml(DT.formatDateTime(order.placedAt)) + ' · ' + A.escapeHtml(order.type) + '</p></div>' +
           '<span class="status-pill ' + statusClass + '">' + A.escapeHtml(order.status) + '</span></div>' +
           '<div class="order-thumbs">' + thumbs + '</div>' +
           '<div>' + lines + '</div>' +

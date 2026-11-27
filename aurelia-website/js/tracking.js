@@ -7,7 +7,9 @@
   "use strict";
 
   var A = window.Aurelia;
+  var DT = window.AureliaDateTime;
   if (!A) { console.error("Aurelia tracking.js requires main.js."); return; }
+  if (!DT) { console.error("Aurelia tracking.js requires datetime.js."); return; }
 
   var STEPS = ["Confirmed", "Preparing", "Ready", "On the way", "Delivered"];
   var order = null;
@@ -74,7 +76,7 @@
     document.getElementById("trackOrderId").textContent = order.id;
     document.getElementById("trackType").textContent = order.type;
     document.getElementById("trackTotal").textContent = A.formatPrice(order.totals.total);
-    document.getElementById("trackPlaced").textContent = new Date(order.placedAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
+    document.getElementById("trackPlaced").textContent = DT.formatDateTime(order.placedAt);
     var items = document.getElementById("trackItems");
     if (items) {
       items.innerHTML = order.items.map(function (line) {
