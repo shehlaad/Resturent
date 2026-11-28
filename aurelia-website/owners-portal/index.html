@@ -89,19 +89,12 @@ td select{padding:6px 10px;border-radius:999px;width:auto}
 .toast.err{border-color:var(--red)}
 .msgcard{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:12px}
 .msgcard.unread{border-color:var(--gold)}
-.linkbtn{background:none;border:none;padding:0;color:var(--gold);cursor:pointer;text-decoration:underline;font-size:14px}
-.linkbtn:hover{color:var(--ivory)}
-.meter{height:8px;border-radius:999px;background:var(--panel2);border:1px solid var(--line);overflow:hidden;margin-top:8px}
-.meter>i{display:block;height:100%;width:0;transition:width .2s,background .2s}
-.meter-label{font-size:12px;color:var(--muted);margin-top:5px}
-.pill.ok{color:var(--green);border-color:rgba(37,211,102,.5)}
-.pill.off{color:var(--red);border-color:rgba(229,83,75,.5)}
-.qrbox{display:grid;place-items:center;background:#fff;border-radius:12px;padding:12px;margin:12px 0}
-.qrbox img{max-width:220px;max-height:220px}
-.secretbox{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:12px;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px;word-break:break-all;color:var(--gold)}
-.account-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
-.fineprint{font-size:12px;color:var(--muted);line-height:1.5;margin-top:8px}
-details.fineprint summary{cursor:pointer;color:var(--gold)}
+.linkbtn{background:none;border:none;color:var(--gold);cursor:pointer;padding:0;font-size:13px;text-decoration:underline;margin-top:12px}
+.stars{color:var(--gold);letter-spacing:2px}
+.filterbar{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:14px}
+.filterbar label{margin:0;flex:1;min-width:130px}
+.filterbar input,.filterbar select{width:100%}
+.kv{font-size:12px;color:var(--muted);white-space:pre-wrap;word-break:break-word}
 /* The print engine writes a complete document here, then hides the dashboard. */
 #printArea{display:none}
 @media print{
@@ -141,7 +134,7 @@ details.fineprint summary{cursor:pointer;color:var(--gold)}
   .print-footer{margin-top:18px;border-top:1px solid #bbb;padding-top:8px;text-align:center;font-size:8pt;color:#555}
   .screen-only{display:none!important}
 }
-@media(max-width:860px){.app{grid-template-columns:1fr}aside{position:static;height:auto;flex-direction:row;flex-wrap:wrap;overflow-x:auto}.brand{width:100%}.spacer{display:none}.grid2,.grid-eq,.account-grid{grid-template-columns:1fr}.row2{grid-template-columns:1fr}}
+@media(max-width:860px){.app{grid-template-columns:1fr}aside{position:static;height:auto;flex-direction:row;flex-wrap:wrap;overflow-x:auto}.brand{width:100%}.spacer{display:none}.grid2,.grid-eq{grid-template-columns:1fr}.row2{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -153,27 +146,45 @@ details.fineprint summary{cursor:pointer;color:var(--gold)}
     <p id="checkingMsg">Checking access…</p>
   </div>
   <div class="card hidden" id="gate-login">
-    <h2>Staff Portal</h2>
-    <p>Sign in with your own AURELIA staff account. Passwords are never shared.</p>
+    <h2>Owner Portal</h2>
+    <p>Sign in with one of the three owner accounts. MFA is required before going live.</p>
     <label>Email</label><input id="email" type="email" autocomplete="username">
     <label>Password</label><input id="password" type="password" autocomplete="current-password">
     <button class="btn gold" style="margin-top:16px;width:100%" id="loginBtn">Sign in</button>
-    <button class="linkbtn" style="margin-top:12px" id="forgotBtn">Forgot password?</button>
     <div class="msg" id="loginMsg"></div>
-    <p class="fineprint" id="loginHint"></p>
-  </div>
-  <div class="card hidden" id="gate-mfa">
-    <h2>Two-step verification</h2>
-    <p id="mfaIntro">Enter the 6-digit code from your authenticator app.</p>
-    <label>Verification code</label><input id="mfaCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456">
-    <button class="btn gold" style="margin-top:16px;width:100%" id="mfaVerifyBtn">Verify code</button>
-    <button class="linkbtn" style="margin-top:12px" id="mfaCancelBtn">Use another account</button>
-    <div class="msg" id="mfaMsg"></div>
+    <button class="linkbtn" id="forgotOpen">Forgot password?</button>
   </div>
   <div class="card hidden" id="gate-denied">
     <h2>Not authorized</h2>
-    <p id="deniedMsg">Only authorised AURELIA staff can use this portal.</p>
-    <button class="btn" style="margin-top:16px" id="deniedBackBtn">Back to sign in</button>
+    <p id="deniedMsg">Only the three owner accounts can use this portal.</p>
+    <button class="linkbtn" id="deniedBack">Back to sign in</button>
+  </div>
+  <div class="card hidden" id="gate-forgot">
+    <h2>Reset password</h2>
+    <p>Enter your admin email. If the account exists, a one-time link will be sent and will expire in 30 minutes.</p>
+    <label>Email</label><input id="forgotEmail" type="email" autocomplete="email">
+    <button class="btn gold" style="margin-top:16px;width:100%" id="forgotBtn">Send reset link</button>
+    <div class="msg" id="forgotMsg"></div>
+    <button class="linkbtn" id="forgotBack">Back to sign in</button>
+  </div>
+  <div class="card hidden" id="gate-reset">
+    <h2>Choose a new password</h2>
+    <p>This link can be used once and expires after 30 minutes.</p>
+    <label>New password</label><input id="resetPassword" type="password" autocomplete="new-password">
+    <label>Confirm password</label><input id="resetConfirm" type="password" autocomplete="new-password">
+    <input type="hidden" id="resetToken">
+    <button class="btn gold" style="margin-top:16px;width:100%" id="resetBtn">Update password</button>
+    <div class="msg" id="resetMsg"></div>
+  </div>
+  <div class="card hidden" id="gate-invite">
+    <h2>Set up your admin account</h2>
+    <p>Choose your own password. The owner never sees it.</p>
+    <label>Your name</label><input id="inviteName" type="text" autocomplete="name">
+    <label>Password</label><input id="invitePassword" type="password" autocomplete="new-password">
+    <label>Confirm password</label><input id="inviteConfirm" type="password" autocomplete="new-password">
+    <input type="hidden" id="inviteToken">
+    <button class="btn gold" style="margin-top:16px;width:100%" id="inviteBtn">Create account</button>
+    <div class="msg" id="inviteMsg"></div>
   </div>
 </div>
 
@@ -190,10 +201,12 @@ details.fineprint summary{cursor:pointer;color:var(--gold)}
     <button class="nav" data-view="messages">Messages <span class="badge hidden" id="bMsg">0</span></button>
     <button class="nav" data-view="coupons">Coupons</button>
     <button class="nav" data-view="owners">Owners</button>
+    <button class="nav hidden" data-view="admins" data-owner-only>Manage Admins</button>
     <button class="nav" data-view="activity">Activity</button>
-    <button class="nav" data-view="staff">Staff</button>
+    <button class="nav" data-view="feedback">Feedback</button>
+    <button class="nav" data-view="subscribers">Subscribers</button>
+    <button class="nav" data-view="security">Change Password</button>
     <div class="spacer"></div>
-    <button class="nav" data-view="account">My Account</button>
     <div style="padding:0 10px;color:var(--muted);font-size:12px" id="who"></div>
     <button class="btn sm" id="logout" style="margin:8px 10px 0">Sign out</button>
   </aside>
@@ -207,9 +220,11 @@ details.fineprint summary{cursor:pointer;color:var(--gold)}
     <section id="v-messages" class="hidden"></section>
     <section id="v-coupons" class="hidden"></section>
     <section id="v-owners" class="hidden"></section>
+    <section id="v-admins" class="hidden"></section>
     <section id="v-activity" class="hidden"></section>
-    <section id="v-staff" class="hidden"></section>
-    <section id="v-account" class="hidden"></section>
+    <section id="v-feedback" class="hidden"></section>
+    <section id="v-subscribers" class="hidden"></section>
+    <section id="v-security" class="hidden"></section>
   </main>
 </div>
 
@@ -228,32 +243,17 @@ const SUPABASE_KEY = window.SUPABASE_ANON_KEY || '';
 const STATUSES = ['pending','confirmed','preparing','ready','out_for_delivery','delivered','cancelled'];
 const RES_STATUSES = ['pending','confirmed','cancelled','completed'];
 const RES_ACTIONS = [['confirmed','Confirm'],['completed','Complete'],['cancelled','Cancel']];
-const DEFAULT_IDLE_MINUTES = 30;
-const IDLE_KEY = 'aurelia.idleMinutes';
-const IDLE_CHOICES = [15, 30, 60, 120];
-const FUNCTIONS_BASE = SUPABASE_URL ? SUPABASE_URL + '/functions/v1' : '';
-const STAFF_ROLES = new Set(['admin', 'owner', 'kitchen']);
-const KITCHEN_VIEWS = ['orders', 'account'];
-const ADMIN_VIEWS = ['overview','orders','reports','menu','categories','reservations','messages','coupons','owners','activity','staff','account'];
+const IDLE_MS = 30 * 60 * 1000;
 
-function idleMinutes() {
-  const n = Number(localStorage.getItem(IDLE_KEY));
-  return IDLE_CHOICES.includes(n) ? n : DEFAULT_IDLE_MINUTES;
-}
-function idleMs() { return idleMinutes() * 60 * 1000; }
-
-let sb = null, view = 'overview', charts = {}, currentUser = null, currentProfile = null;
+let sb = null, view = 'overview', charts = {}, currentUser = null, isOwner = false;
 let idleTimer = null, idleWatching = false, authUnsub = null, denyMode = false, liveChannel = null;
-let sessionCheckTimer = null, mfaFactorId = null, mfaEnrollment = null, pendingNotice = '';
-let failedLogins = 0, loginCooldownUntil = 0;
 const S = {
   orders: [], items: [], cats: [], res: [], msgs: [], coupons: [],
-  owners: [], profiles: [], staff: [], audit: [],
-  ordFilter: '', ordSearch: '', menuSearch: '', staffSearch: '',
+  owners: [], profiles: [], audit: [], activity: [], feedback: [], subscribers: [], admins: [],
+  ordFilter: '', ordSearch: '', menuSearch: '',
+  actFilter: { admin: '', action: '', from: '', to: '' },
   earningsPeriod: 'daily', earningsRange: null
 };
-
-function sleep(ms) { return new Promise(resolve => setTimeout(resolve, ms)); }
 
 const DT = window.AureliaDateTime;
 const $ = (s, r = document) => r.querySelector(s);
@@ -267,82 +267,6 @@ const monthKey = k => String(k || '').slice(0, 7);
 const yearKey = k => String(k || '').slice(0, 4);
 const prettyDateKey = k => DT.formatDateKey(k);
 const label = s => String(s ?? '').replace(/_/g, ' ').replace(/^./, c => c.toUpperCase());
-const roleLabel = s => ({ customer: 'Customer', admin: 'Admin', kitchen: 'Kitchen', owner: 'Owner' }[s] || label(s));
-function friendlyAuthError(error) {
-  const raw = String((error && error.message) || error || 'Something went wrong.').trim();
-  const code = String((error && error.code) || '').toLowerCase();
-  if (code.includes('rate-limit') || /too many|security purposes|rate limit/i.test(raw)) {
-    return 'Too many attempts. Please wait a moment before trying again. If this keeps happening, ask the owner to enable Supabase rate limits or CAPTCHA.';
-  }
-  if (/invalid login credentials|invalid.*password|wrong password|email not confirmed/i.test(raw)) {
-    return 'That email or password is not correct. Check your details and try again.';
-  }
-  if (/user not found|no user/i.test(raw)) return 'No staff account was found for that email.';
-  if (/email not confirmed|confirm your email/i.test(raw)) return 'Please confirm your email address before signing in.';
-  if (/network|fetch|failed to fetch/i.test(raw)) return 'Could not reach Supabase. Check your connection and try again.';
-  return raw;
-}
-function passwordStrength(value) {
-  const v = String(value || '');
-  const hasLetter = /[A-Za-z]/.test(v);
-  const hasNumber = /\d/.test(v);
-  const enough = v.length >= 10;
-  let score = 0;
-  if (v.length >= 10) score += 1;
-  if (v.length >= 14) score += 1;
-  if (hasLetter && hasNumber) score += 1;
-  if (/[^A-Za-z0-9]/.test(v)) score += 1;
-  return {
-    score: v ? Math.max(1, Math.min(4, score)) : 0,
-    valid: enough && hasLetter && hasNumber,
-    label: !v ? 'Enter a password' : enough && hasLetter && hasNumber
-      ? (score >= 3 ? 'Strong' : 'Good') : 'Use 10+ characters with letters and numbers'
-  };
-}
-function paintStrength(inputSel, barSel, textSel) {
-  const input = $(inputSel), bar = $(barSel), text = $(textSel);
-  if (!input || !bar || !text) return;
-  const s = passwordStrength(input.value);
-  const colors = ['#3a382f', '#e5534b', '#e8a33d', '#C9A24D', '#25D366'];
-  bar.style.width = (s.score * 25) + '%';
-  bar.style.background = colors[s.score];
-  text.textContent = s.label;
-  text.style.color = s.score >= 3 ? 'var(--green)' : 'var(--muted)';
-  return s;
-}
-async function callStaffFunction(name, body) {
-  if (!sb || !FUNCTIONS_BASE) throw new Error('Portal is not configured.');
-  const { data: sessionData } = await sb.auth.getSession();
-  const token = sessionData && sessionData.session && sessionData.session.access_token;
-  if (!token) throw new Error('Please sign in again.');
-  const res = await fetch(FUNCTIONS_BASE + '/' + name, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'apikey': SUPABASE_KEY,
-      'Authorization': 'Bearer ' + token
-    },
-    body: JSON.stringify(body || {})
-  });
-  let out = {};
-  try { out = await res.json(); } catch (e) { out = {}; }
-  if (!res.ok || out.ok === false) {
-    const err = new Error(out.message || 'Request failed (' + res.status + ').');
-    err.code = out.code;
-    throw err;
-  }
-  return out;
-}
-function allowedViews() {
-  return currentProfile && currentProfile.role === 'kitchen' ? KITCHEN_VIEWS : ADMIN_VIEWS;
-}
-function applyRoleGates() {
-  const allowed = allowedViews();
-  document.querySelectorAll('.nav').forEach(b => {
-    b.classList.toggle('hidden', !allowed.includes(b.dataset.view));
-  });
-  return allowed;
-}
 const waPhone = p => { const d = String(p || '').replace(/\D/g, ''); return d.startsWith('0') ? '92' + d.slice(1) : d; };
 const OWNER_WHATSAPP = '923329226843';
 const agoLabel = d => `<span data-timeago="${esc(d)}">${esc(DT.timeAgo(d))}</span>`;
@@ -488,6 +412,16 @@ function toast(msg, err) {
   $('#toasts').appendChild(t);
   setTimeout(() => t.remove(), 4500);
 }
+async function callFunction(name, body) {
+  const { data, error } = await sb.functions.invoke(name, { body });
+  if (!error) return data || {};
+  let message = error.message || 'Request failed.';
+  try {
+    const detail = await error.context.json();
+    if (detail && detail.error) message = detail.error;
+  } catch (e) {}
+  throw new Error(message);
+}
 function downloadCsv(rows, filename) {
   const csv = rows.map(r => r.map(v => '"' + String(v ?? '').replace(/"/g, '""') + '"').join(',')).join('\n');
   const url = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' }));
@@ -626,20 +560,18 @@ async function printDailyReport(date) {
 /* ---------- access control ---------- */
 function showGate(which) {
   clearTimeout(idleTimer);
-  if (sessionCheckTimer) { clearInterval(sessionCheckTimer); sessionCheckTimer = null; }
   $('#gate').classList.remove('hidden');
   $('#app').classList.add('hidden');
-  ['checking', 'login', 'mfa', 'denied'].forEach(n => $('#gate-' + n).classList.toggle('hidden', n !== which));
+  ['checking', 'login', 'denied', 'forgot', 'reset', 'invite'].forEach(n => $('#gate-' + n).classList.toggle('hidden', n !== which));
 }
 function deny(message) {
   denyMode = true;
-  currentProfile = null;
   if (authUnsub) { try { authUnsub(); } catch (e) {} authUnsub = null; }
   if (sb && liveChannel) { try { sb.removeChannel(liveChannel); } catch (e) {} liveChannel = null; }
   clearTimeout(idleTimer);
-  if (sb) sb.auth.signOut({ scope: 'local' }).catch(() => {});
+  if (sb) sb.auth.signOut().catch(() => {});
   showGate('denied');
-  $('#deniedMsg').textContent = message || 'Only authorised AURELIA staff can use this portal.';
+  $('#deniedMsg').textContent = message || 'Only the three owner accounts can use this portal.';
 }
 function watchIdle() {
   if (idleWatching) return;
@@ -648,83 +580,30 @@ function watchIdle() {
     document.addEventListener(ev, () => {
       if (!$('#app').classList.contains('hidden')) {
         clearTimeout(idleTimer);
-        idleTimer = setTimeout(expire, idleMs());
+        idleTimer = setTimeout(expire, IDLE_MS);
       }
     }, { passive: true }));
 }
-function expire() { deny('Session expired after ' + idleMinutes() + ' minutes of inactivity. Please sign in again.'); }
-function watchSession() {
-  if (sessionCheckTimer) clearInterval(sessionCheckTimer);
-  /* RLS blocks a disabled user on the very next request. This check makes the
-     portal sign out locally within seconds, even if an old JWT is still valid. */
-  sessionCheckTimer = setInterval(async () => {
-    if ($('#app').classList.contains('hidden')) return;
-    try {
-      const { data: authData, error: authError } = await sb.auth.getUser();
-      if (authError || !authData.user) { deny('Your session has ended. Please sign in again.'); return; }
-      const { data: p } = await sb.from('profiles').select('role,is_active').eq('id', authData.user.id).maybeSingle();
-      if (!p || !p.is_active || !STAFF_ROLES.has(p.role)) {
-        deny('Your access was changed. Contact the owner if this is unexpected.');
-        return;
-      }
-      currentUser = authData.user;
-    } catch (e) {}
-  }, 30000);
+function expire() {
+  denyMode = true;
+  clearTimeout(idleTimer);
+  if (sb && liveChannel) { try { sb.removeChannel(liveChannel); } catch (e) {} liveChannel = null; }
+  if (sb) sb.auth.signOut().catch(() => {});
+  showGate('denied');
+  $('#deniedMsg').textContent = 'Session expired after 30 minutes of inactivity. Please sign in again.';
 }
-async function applyLoginCooldown() {
-  const btn = $('#loginBtn');
-  while (Date.now() < loginCooldownUntil) {
-    btn.disabled = true;
-    btn.textContent = 'Please wait ' + Math.ceil((loginCooldownUntil - Date.now()) / 1000) + 's';
-    await sleep(250);
-  }
-  btn.disabled = false;
-  btn.textContent = 'Sign in';
+function gateMsg(id, text, good) {
+  const el = $(id);
+  el.textContent = text;
+  el.style.color = good ? 'var(--green)' : 'var(--red)';
 }
-async function startOrChallengeSession(session) {
-  if (!session) { showGate('login'); return; }
-  let needsMfa = false;
-  try {
-    const { data: aal } = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
-    needsMfa = !!(aal && aal.nextLevel === 'aal2' && aal.currentLevel !== 'aal2');
-  } catch (e) {}
-  if (needsMfa) {
-    showGate('mfa');
-    mfaFactorId = null;
-    $('#mfaIntro').textContent = 'Enter the 6-digit code from your authenticator app to finish signing in.';
-    $('#mfaCode').value = '';
-    $('#mfaMsg').textContent = '';
-    setTimeout(() => $('#mfaCode').focus(), 50);
-    return;
-  }
-  await enter(session.user);
-}
-async function verifyMfaCode() {
-  const code = String($('#mfaCode').value || '').replace(/\D/g, '');
-  if (code.length !== 6) { $('#mfaMsg').textContent = 'Enter the 6-digit code from your app.'; return; }
-  const btn = $('#mfaVerifyBtn');
-  btn.disabled = true; btn.textContent = 'Verifying…'; $('#mfaMsg').textContent = '';
-  try {
-    const { data: factors, error: listError } = await sb.auth.mfa.listFactors();
-    if (listError) throw listError;
-    const all = (factors && factors.totp) || [];
-    const factor = all.find(f => f.status === 'verified') || all[0];
-    if (!factor) throw new Error('No authenticator app is enrolled for this account.');
-    const { data: challenge, error: challengeError } = await sb.auth.mfa.challenge({ factorId: factor.id });
-    if (challengeError) throw challengeError;
-    const { error: verifyError } = await sb.auth.mfa.verify({ factorId: factor.id, challengeId: challenge.id, code });
-    if (verifyError) throw verifyError;
-    const { data } = await sb.auth.getSession();
-    await startOrChallengeSession(data.session);
-  } catch (e) {
-    $('#mfaMsg').textContent = friendlyAuthError(e);
-  } finally {
-    btn.disabled = false; btn.textContent = 'Verify code';
-  }
+async function finishPublicFlow(message) {
+  window.history.replaceState({}, '', location.pathname);
+  $('#password').value = '';
+  showGate('login');
+  gateMsg('#loginMsg', message, true);
 }
 async function boot() {
-  const params = new URLSearchParams(window.location.search);
-  pendingNotice = params.get('notice') || '';
   showGate('checking');
   watchIdle();
   if (!SUPABASE_URL || !SUPABASE_KEY || !window.supabase || typeof window.supabase.createClient !== 'function') {
@@ -732,107 +611,141 @@ async function boot() {
     return;
   }
   sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+  const params = new URLSearchParams(location.search);
+  if (params.has('reset') || params.has('invite')) {
+    await sb.auth.signOut().catch(() => {});
+    if (params.has('reset')) {
+      $('#resetToken').value = params.get('reset') || '';
+      showGate('reset');
+    } else {
+      $('#inviteToken').value = params.get('invite') || '';
+      showGate('invite');
+    }
+    return;
+  }
+
   const { data } = await sb.auth.getSession();
-  await startOrChallengeSession(data.session);
+  if (!data.session) { showGate('login'); return; }
+  await enter(data.session.user);
   const sub = sb.auth.onAuthStateChange((event, session) => {
     if (event === 'SIGNED_OUT' || !session) { clearTimeout(idleTimer); if (!denyMode) showGate('login'); }
-    else if (event === 'TOKEN_REFRESHED' && session) currentUser = session.user;
+    else if (event === 'TOKEN_REFRESHED') currentUser = session.user;
   });
   authUnsub = sub && sub.data && sub.data.subscription ? sub.data.subscription : null;
 }
 $('#loginBtn').onclick = async () => {
   denyMode = false;
-  $('#loginMsg').textContent = ''; $('#loginHint').textContent = '';
-  $('#loginMsg').style.color = 'var(--red)';
-  await applyLoginCooldown();
-  const btn = $('#loginBtn');
-  btn.disabled = true; btn.textContent = 'Signing in…';
+  gateMsg('#loginMsg', '', false);
+  $('#loginMsg').style.color = '';
+  const button = $('#loginBtn');
+  button.disabled = true;
   try {
-    const { data, error } = await sb.auth.signInWithPassword({
-      email: $('#email').value.trim(), password: $('#password').value
+    const data = await callFunction('auth-flow', {
+      action: 'login',
+      email: $('#email').value.trim(),
+      password: $('#password').value
     });
+    const { error } = await sb.auth.setSession(data.session);
     if (error) throw error;
-    failedLogins = 0; loginCooldownUntil = 0;
-    btn.disabled = false; btn.textContent = 'Sign in';
-    await startOrChallengeSession(data.session);
+    await enter(data.session.user);
   } catch (e) {
-    failedLogins += 1;
-    loginCooldownUntil = Date.now() + Math.min(30000, 1000 * Math.pow(2, Math.min(failedLogins - 1, 5)));
-    $('#loginMsg').textContent = friendlyAuthError(e);
-    if (failedLogins >= 3) {
-      $('#loginHint').textContent = 'Repeated failures slow down sign-in. Ask the owner to enable Supabase Auth rate limits and CAPTCHA under Authentication → Protection.';
-    }
-    btn.disabled = false; btn.textContent = 'Sign in';
-    applyLoginCooldown();
-  }
-};
-$('#forgotBtn').onclick = async () => {
-  const email = $('#email').value.trim();
-  if (!email) { $('#loginMsg').textContent = 'Enter your email above, then choose Forgot password?.'; return; }
-  const btn = $('#forgotBtn'); btn.disabled = true; btn.textContent = 'Sending…';
-  $('#loginMsg').style.color = 'var(--muted)';
-  try {
-    const redirectTo = new URL('reset-password.html', window.location.href).toString();
-    const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo });
-    $('#loginMsg').textContent = error ? friendlyAuthError(error) : 'If that account exists, a password reset link is on its way.';
+    gateMsg('#loginMsg', (e && e.message) || 'Sign in failed.', false);
   } finally {
-    btn.disabled = false; btn.textContent = 'Forgot password?';
+    button.disabled = false;
   }
 };
-$('#deniedBackBtn').onclick = () => { denyMode = false; showGate('login'); };
-$('#mfaVerifyBtn').onclick = verifyMfaCode;
-$('#mfaCancelBtn').onclick = async () => {
-  if (sb) await sb.auth.signOut({ scope: 'local' }).catch(() => {});
-  denyMode = false; showGate('login');
+$('#forgotOpen').onclick = () => { gateMsg('#forgotMsg', '', false); showGate('forgot'); };
+$('#forgotBack').onclick = () => { gateMsg('#loginMsg', '', false); showGate('login'); };
+$('#deniedBack').onclick = () => { denyMode = false; gateMsg('#loginMsg', '', false); showGate('login'); };
+$('#forgotBtn').onclick = async () => {
+  const button = $('#forgotBtn');
+  button.disabled = true;
+  const generic = 'If that account exists, a reset link has been sent. It expires in 30 minutes.';
+  try {
+    await callFunction('auth-flow', { action: 'forgot', email: $('#forgotEmail').value.trim() });
+  } catch (e) {}
+  gateMsg('#forgotMsg', generic, true);
+  button.disabled = false;
+};
+$('#resetBtn').onclick = async () => {
+  const password = $('#resetPassword').value;
+  if (password.length < 8 || password !== $('#resetConfirm').value) {
+    gateMsg('#resetMsg', 'Passwords must match and be at least 8 characters.', false);
+    return;
+  }
+  const button = $('#resetBtn');
+  button.disabled = true;
+  try {
+    const data = await callFunction('auth-flow', {
+      action: 'reset', token: $('#resetToken').value, password: password
+    });
+    await finishPublicFlow(data.message || 'Password updated. Please sign in.');
+  } catch (e) {
+    gateMsg('#resetMsg', (e && e.message) || 'Could not update the password.', false);
+  } finally {
+    button.disabled = false;
+  }
+};
+$('#inviteBtn').onclick = async () => {
+  const password = $('#invitePassword').value;
+  if ($('#inviteName').value.trim().length < 2 || password.length < 8 || password !== $('#inviteConfirm').value) {
+    gateMsg('#inviteMsg', 'Enter your name and matching passwords of at least 8 characters.', false);
+    return;
+  }
+  const button = $('#inviteBtn');
+  button.disabled = true;
+  try {
+    const data = await callFunction('auth-flow', {
+      action: 'accept_invite', token: $('#inviteToken').value,
+      fullName: $('#inviteName').value.trim(), password: password
+    });
+    await finishPublicFlow(data.message || 'Your admin account is ready. Please sign in.');
+  } catch (e) {
+    gateMsg('#inviteMsg', (e && e.message) || 'Could not set up the account.', false);
+  } finally {
+    button.disabled = false;
+  }
 };
 $('#logout').onclick = async () => {
   denyMode = false;
-  if (sb) await sb.auth.signOut({ scope: 'local' }).catch(() => {});
+  clearTimeout(idleTimer);
+  if (authUnsub) { try { authUnsub(); } catch (e) {} authUnsub = null; }
+  if (sb && liveChannel) { try { sb.removeChannel(liveChannel); } catch (e) {} liveChannel = null; }
+  if (sb) await sb.auth.signOut();
   showGate('login');
 };
 
 async function enter(user) {
   /* No admin UI, no section markup and no table data exist in the DOM before
      this role check passes: the app wrapper starts hidden. */
-  const { data: p, error } = await sb.from('profiles')
-    .select('role,full_name,email,phone,is_active,must_set_password,last_login,created_at')
-    .eq('id', user.id).maybeSingle();
-  if (error || !p || !p.is_active || !STAFF_ROLES.has(p.role)) {
-    deny('Only authorised and active AURELIA staff can use this portal.');
+  const { data: p, error } = await sb.from('profiles').select('role,full_name').eq('id', user.id).maybeSingle();
+  if (error) {
+    deny('Could not verify your access right now. Please try again later.');
     return;
   }
-  if (p.must_set_password) { window.location.href = 'reset-password.html?setup=1'; return; }
+  if (!p || p.role !== 'admin') {
+    deny('Only the three owner accounts can use this portal.');
+    return;
+  }
   currentUser = user;
-  currentProfile = p;
   denyMode = false;
-  applyRoleGates();
+  isOwner = false;
+  try {
+    const { data: ar } = await sb.from('admin_roles').select('kind').eq('user_id', user.id).maybeSingle();
+    isOwner = Boolean(ar && ar.kind === 'owner');
+  } catch (e) {}
+  document.querySelectorAll('[data-owner-only]').forEach(el => el.classList.toggle('hidden', !isOwner));
   $('#gate').classList.add('hidden');
   $('#app').classList.remove('hidden');
-  $('#who').textContent = p.full_name || user.email || 'Staff';
+  $('#who').textContent = user.email;
   clearTimeout(idleTimer);
-  idleTimer = setTimeout(expire, idleMs());
-  watchSession();
-  await sb.rpc('record_staff_login').catch(() => {});
-  await loadAll();
-  go(p.role === 'kitchen' ? 'orders' : 'overview');
-  subscribe();
-  if (pendingNotice === 'password-updated') { toast('Password updated successfully.'); pendingNotice = ''; }
+  idleTimer = setTimeout(expire, IDLE_MS);
+  await loadAll(); go('overview'); subscribe();
 }
 
 /* ---------- data ---------- */
 async function loadAll() {
-  /* Kitchen users only need orders. Even if they force another view, RLS
-     prevents other data from being loaded. */
-  if (currentProfile && currentProfile.role === 'kitchen') {
-    const { data, error } = await sb.from('orders')
-      .select('*, order_items(*)').order('created_at', { ascending: false }).limit(500);
-    if (error) toast(error.message, true);
-    S.orders = data || [];
-    S.items = []; S.cats = []; S.res = []; S.msgs = []; S.coupons = [];
-    S.audit = []; S.owners = []; S.profiles = []; S.staff = [];
-    badges();
-    return;
-  }
   const q = [
     sb.from('orders').select('*, order_items(*)').order('created_at', { ascending: false }).limit(500),
     sb.from('menu_items').select('*').order('name'),
@@ -842,24 +755,23 @@ async function loadAll() {
     sb.from('coupons').select('*').order('created_at', { ascending: false }),
     sb.from('audit_log').select('*').order('created_at', { ascending: false }).limit(200),
     sb.from('owner_contacts').select('*').order('created_at'),
-    sb.from('profiles').select('id,full_name,role,email').order('full_name').limit(200),
-    sb.from('profiles').select('id,full_name,email,role,is_active,last_login,created_at').order('created_at', { ascending: false }).limit(500)
+    sb.from('profiles').select('id,full_name,role').order('full_name').limit(200),
+    sb.from('admin_activity_log').select('*').order('created_at', { ascending: false }).limit(500),
+    sb.from('customer_feedback').select('*').order('created_at', { ascending: false }).limit(500),
+    sb.from('newsletter_subscribers').select('id,email,created_at').order('created_at', { ascending: false }).limit(5000),
+    isOwner
+      ? callFunction('admin-actions', { action: 'list_admins' })
+          .then(d => ({ data: d.admins || [], error: null }))
+          .catch(e => ({ data: [], error: e }))
+      : Promise.resolve({ data: [], error: null })
   ];
-  const [o, m, c, r, g, cp, al, oc, pr, st] = await Promise.all(q);
-  [o, m, c, r, g, cp, al, oc, pr, st].forEach(x => { if (x.error) toast(x.error.message, true); });
+  const [o, m, c, r, g, cp, al, oc, pr, aa, fb, ns, ad] = await Promise.all(q);
+  [o, m, c, r, g, cp, al, oc, pr, aa, fb, ns, ad].forEach(x => { if (x.error) toast(x.error.message, true); });
   S.orders = o.data || []; S.items = m.data || []; S.cats = c.data || [];
   S.res = r.data || []; S.msgs = g.data || []; S.coupons = cp.data || [];
   S.audit = al.data || []; S.owners = oc.data || []; S.profiles = pr.data || [];
-  S.staff = st.data || [];
+  S.activity = aa.data || []; S.feedback = fb.data || []; S.subscribers = ns.data || []; S.admins = ad.data || [];
   badges();
-}
-async function refreshStaff() {
-  const { data, error } = await sb.from('profiles')
-    .select('id,full_name,email,role,is_active,last_login,created_at')
-    .order('created_at', { ascending: false }).limit(500);
-  if (error) { toast(error.message, true); return; }
-  S.staff = data || [];
-  render();
 }
 async function refreshOrders() {
   const { data, error } = await sb.from('orders').select('*, order_items(*)').order('created_at', { ascending: false }).limit(500);
@@ -881,11 +793,9 @@ function subscribe() {
       toast('Order ' + (p.new.order_no || '') + ' → ' + label(p.new.status));
       refreshOrders();
     });
-  if (currentProfile && currentProfile.role !== 'kitchen') {
-    liveChannel.on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'reservations' }, p => {
-      toast('New reservation from ' + (p.new.name || 'a guest')); beep(); refreshReservations();
-    });
-  }
+  liveChannel.on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'reservations' }, p => {
+    toast('New reservation from ' + (p.new.name || 'a guest')); beep(); refreshReservations();
+  });
   liveChannel.subscribe();
 }
 function badges() {
@@ -896,19 +806,15 @@ function badges() {
 }
 
 /* ---------- navigation ---------- */
-const VIEWS = ['overview','orders','reports','menu','categories','reservations','messages','coupons','owners','activity','staff','account'];
+const VIEWS = ['overview','orders','reports','menu','categories','reservations','messages','coupons','owners','admins','activity','feedback','subscribers','security'];
 const RENDERERS = {
   overview: rOverview, orders: rOrders, reports: rReports, menu: rMenu, categories: rCats,
-  reservations: rRes, messages: rMsgs, coupons: rCoupons, owners: rOwners, activity: rActivity,
-  staff: rStaff, account: rAccount
+  reservations: rRes, messages: rMsgs, coupons: rCoupons, owners: rOwners, admins: rAdmins,
+  activity: rActivity, feedback: rFeedback, subscribers: rSubscribers, security: rSecurity
 };
 document.querySelectorAll('.nav').forEach(b => b.onclick = () => go(b.dataset.view));
 function go(v) {
-  const allowed = allowedViews();
-  if (!allowed.includes(v)) {
-    if (v && v !== 'overview') toast('That page is not available for your role.');
-    v = currentProfile && currentProfile.role === 'kitchen' ? 'orders' : 'overview';
-  }
+  if (v === 'admins' && !isOwner) v = 'overview';
   view = VIEWS.indexOf(v) === -1 ? 'overview' : v;
   document.querySelectorAll('.nav').forEach(b => b.classList.toggle('active', b.dataset.view === view));
   VIEWS.forEach(n => $('#v-' + n).classList.toggle('hidden', n !== view));
@@ -1133,8 +1039,8 @@ function renderReportDetails() {
 /* ---------- orders ---------- */
 function ownerEmail(id) {
   if (currentUser && id === currentUser.id) return currentUser.email || 'You';
-  const p = S.staff.find(x => x.id === id) || S.profiles.find(x => x.id === id);
-  return p ? (p.email || p.full_name || 'Staff') : 'Staff';
+  const p = S.profiles.find(x => x.id === id);
+  return p ? (p.full_name || 'Owner') : 'Owner';
 }
 function orderItemsCell(o) {
   const items = Array.isArray(o.order_items) ? o.order_items : [];
@@ -1379,16 +1285,15 @@ function couponModal() {
 /* ---------- owners (admin-only data via RLS) ---------- */
 function rOwners() {
   const rows = S.owners.map(o => {
-    const p = S.staff.find(x => x.id === o.profile_id) || S.profiles.find(x => x.id === o.profile_id) || {};
+    const p = S.profiles.find(x => x.id === o.profile_id) || {};
     const account = (currentUser && o.profile_id === currentUser.id)
       ? (currentUser.email || 'You')
-      : (p.email || p.full_name || 'Owner');
+      : (p.full_name || 'Owner');
     return { ...o, account };
   });
-  const activePrivileged = S.staff.filter(p => p.is_active && (p.role === 'admin' || p.role === 'owner')).length;
   $('#v-owners').innerHTML = `
-    <div class="top"><h2>Owners</h2><span class="pill">${activePrivileged} / 5 active admins</span></div>
-    <p class="note">Invite new admins and kitchen staff from <b>Staff</b>. There is exactly one protected owner; assigning or replacing that role is done only in the Supabase SQL Editor as described in <code>docs/OWNERS.md</code>.</p>
+    <div class="top"><h2>Owners</h2><span class="pill">${rows.length} / 3</span></div>
+    <p class="note">This page cannot create a fourth admin. To add or replace an owner, create the Auth user and run the promotion SQL in <code>docs/OWNERS.md</code>.</p>
     ${rows.length ? `<div class="tablewrap"><table><thead><tr><th>Owner</th><th>Account</th><th>WhatsApp</th><th>Notify</th><th></th></tr></thead><tbody>${rows.map(o => `
     <tr><td><b>${esc(o.display_name || 'Owner')}</b></td><td>${esc(o.account)}</td><td>${esc(o.whatsapp_number || '—')}</td>
     <td><input type="checkbox" class="switch" data-act="ownernotify" data-id="${o.profile_id}" ${o.notify_whatsapp ? 'checked' : ''}></td>
@@ -1418,328 +1323,157 @@ function ownerModal(id) {
   };
 }
 
+/* ---------- admin accounts (owner only) ---------- */
+function rAdmins() {
+  if (!isOwner) { go('overview'); return; }
+  const rows = Array.isArray(S.admins) ? S.admins : [];
+  $('#v-admins').innerHTML = `
+    <div class="top"><h2>Manage Admins</h2><span class="pill">${rows.length} / 3</span></div>
+    <p class="note">One owner and up to two partners. Passwords and invitation links are never shown here; the partner sets their own password from the emailed link.</p>
+    <div class="box" style="margin-bottom:18px">
+      <h3>Invite a partner</h3>
+      <form id="inviteAdminForm" class="tools" style="margin:0">
+        <input id="inviteAdminEmail" type="email" placeholder="partner@example.com" required style="min-width:260px">
+        <button class="btn gold" type="submit">Send invitation</button>
+      </form>
+      <p class="note" id="inviteAdminMsg" style="margin:12px 0 0"></p>
+    </div>
+    ${rows.length ? `<div class="tablewrap"><table><thead><tr><th>Account</th><th>Role</th><th>Added</th></tr></thead><tbody>${rows.map(a => `
+      <tr><td>${esc(a.email || a.user_id)}</td><td><span class="pill">${esc(label(a.kind))}</span></td>
+      <td title="${esc(fullWhen(a.created_at))}">${agoLabel(a.created_at)}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">No admin accounts found.</div>'}`;
+  $('#inviteAdminForm').onsubmit = async e => {
+    e.preventDefault();
+    const msg = $('#inviteAdminMsg');
+    msg.textContent = 'Sending…';
+    try {
+      const data = await callFunction('admin-actions', { action: 'invite', email: $('#inviteAdminEmail').value.trim() });
+      msg.textContent = data.message || 'Invitation sent.';
+      $('#inviteAdminEmail').value = '';
+      await loadAll();
+    } catch (err) {
+      msg.textContent = (err && err.message) || 'Could not send the invitation.';
+    }
+  };
+}
+
 /* ---------- activity ---------- */
+function activityActionOptions() {
+  const actions = Array.from(new Set(S.activity.map(a => a.action))).sort();
+  return actions.map(a => `<option value="${esc(a)}" ${S.actFilter.action === a ? 'selected' : ''}>${esc(label(a))}</option>`).join('');
+}
 function rActivity() {
+  const f = S.actFilter;
+  const filtered = S.activity.filter(a => {
+    if (f.admin && String(a.actor_email || a.actor_id || '').toLowerCase().indexOf(f.admin.toLowerCase()) === -1) return false;
+    if (f.action && a.action !== f.action) return false;
+    const day = dateKey(a.created_at);
+    if (f.from && day < f.from) return false;
+    if (f.to && day > f.to) return false;
+    return true;
+  });
   $('#v-activity').innerHTML = `
-    <div class="top"><h2>Activity</h2><span class="pill">Last ${S.audit.length} events</span></div>
-    <p class="note">Price, status, coupon and role changes are written by database triggers. This log is readable by admins only.</p>
-    ${S.audit.length ? `<div class="tablewrap"><table><thead><tr><th>When</th><th>Action</th><th>Table</th><th>Record</th><th>Details</th></tr></thead><tbody>${S.audit.map(a => `
-    <tr><td title="${esc(fullWhen(a.created_at))}">${agoLabel(a.created_at)}</td><td><span class="pill">${esc(label(a.action))}</span></td><td>${esc(a.table_name)}</td>
-    <td><code>${esc(a.record_id || '—')}</code></td><td><code>${esc(JSON.stringify(a.details || {}))}</code></td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">No activity recorded yet.</div>'}`;
+    <div class="top"><h2>Activity Log</h2><span class="pill">${filtered.length} / ${S.activity.length} events</span></div>
+    <p class="note">Newest first. Read-only: log rows cannot be edited or deleted from this panel.</p>
+    <div class="filterbar">
+      <label>Admin<input id="actAdmin" type="text" placeholder="email or id" value="${esc(f.admin)}"></label>
+      <label>Action<select id="actAction"><option value="">All actions</option>${activityActionOptions()}</select></label>
+      <label>From<input id="actFrom" type="date" value="${esc(f.from)}"></label>
+      <label>To<input id="actTo" type="date" value="${esc(f.to)}"></label>
+      <button class="btn sm" data-act="act-apply">Apply</button>
+      <button class="btn sm" data-act="act-clear">Clear</button>
+    </div>
+    ${filtered.length ? `<div class="tablewrap"><table><thead><tr><th>When</th><th>Admin</th><th>Action</th><th>Item</th><th>Old value</th><th>New value</th></tr></thead><tbody>${filtered.map(a => `
+      <tr>
+        <td title="${esc(fullWhen(a.created_at))}">${agoLabel(a.created_at)}</td>
+        <td>${esc(a.actor_email || a.actor_id || 'System')}</td>
+        <td><span class="pill">${esc(label(a.action))}</span></td>
+        <td><code>${esc(a.target_type ? a.target_type + '/' + (a.target_id || '') : '—')}</code></td>
+        <td class="kv">${esc(a.old_value == null ? '—' : JSON.stringify(a.old_value))}</td>
+        <td class="kv">${esc(a.new_value == null ? '—' : JSON.stringify(a.new_value))}</td>
+      </tr>`).join('')}</tbody></table></div>` : '<div class="empty">No activity matches these filters.</div>'}`;
 }
 
-/* ---------- staff (admin/owner only; the server repeats every check) ---------- */
-function isSelf(p) { return !!(currentUser && p && p.id === currentUser.id); }
-function staffLocked(p) { return p.role === 'owner' || isSelf(p); }
-function rStaff() {
-  if (!currentProfile || !['admin', 'owner'].includes(currentProfile.role)) {
-    $('#v-staff').innerHTML = '<div class="empty">Only admins can manage staff.</div>';
-    return;
-  }
-  const q = S.staffSearch.trim().toLowerCase();
-  const rows = S.staff.filter(p => !q || [p.full_name, p.email, roleLabel(p.role)]
-    .some(v => String(v || '').toLowerCase().includes(q)));
-  const activePrivileged = S.staff.filter(p => p.is_active && (p.role === 'admin' || p.role === 'owner')).length;
-  $('#v-staff').innerHTML = `
-    <div class="top"><h2>Staff</h2><div class="actions">
-      <span class="pill">${activePrivileged} / 5 active admins</span>
-      <button class="btn gold" data-act="invite">+ Invite staff</button>
-    </div></div>
-    <p class="note">Each person signs in with their own account. Roles and active status are enforced by the database, never by this page. You cannot change your own account or the protected owner.</p>
-    <div class="tools"><input id="staffSearch" placeholder="Search name, email or role" value="${esc(S.staffSearch)}"></div>
-    ${rows.length ? `<div class="tablewrap"><table><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th>Last login</th><th>Added</th><th></th></tr></thead><tbody>${rows.map(p => {
-      const locked = staffLocked(p);
-      return `<tr>
-        <td><b>${esc(p.full_name || 'Unnamed staff')}</b>${isSelf(p) ? '<br><small style="color:var(--muted)">You</small>' : ''}</td>
-        <td>${esc(p.email || '—')}${p.must_set_password ? '<br><small style="color:var(--gold)">Setup pending</small>' : ''}</td>
-        <td>${p.role === 'owner'
-          ? '<span class="pill ok">Owner</span>'
-          : `<select data-act="staffrole" data-id="${esc(p.id)}" ${locked ? 'disabled' : ''} aria-label="Role for ${esc(p.full_name || p.email || 'staff')}">
-              ${['customer', 'admin', 'kitchen'].map(r => `<option value="${r}" ${p.role === r ? 'selected' : ''}>${roleLabel(r)}</option>`).join('')}
-            </select>`}</td>
-        <td><span class="pill ${p.is_active ? 'ok' : 'off'}">${p.is_active ? 'Active' : 'Disabled'}</span>
-          <label class="fineprint" style="display:block;margin-top:6px"><input type="checkbox" class="switch" data-act="staffactive" data-id="${esc(p.id)}" ${p.is_active ? 'checked' : ''} ${locked ? 'disabled' : ''}> Enabled</label></td>
-        <td>${p.last_login ? esc(fullWhen(p.last_login)) : 'Never'}</td>
-        <td>${esc(fullWhen(p.created_at))}</td>
-        <td>${locked ? '—' : `<button class="btn sm red" data-act="staffremove" data-id="${esc(p.id)}">Remove</button>`}</td>
-      </tr>`;
-    }).join('')}</tbody></table></div>` : '<div class="empty">No staff accounts found.</div>'}`;
-  $('#staffSearch').oninput = e => {
-    S.staffSearch = e.target.value;
-    const pos = e.target.selectionStart;
-    rStaff();
-    const input = $('#staffSearch');
-    if (input) { input.focus(); input.setSelectionRange(pos, pos); }
-  };
-}
-function inviteModal() {
-  openModal(`<h2 style="color:var(--gold)">Invite staff</h2>
-    <p class="fineprint" style="margin-bottom:14px">Supabase emails the invitation link. The invited person chooses their own password; no temporary password is created or shared.</p>
-    <form id="inviteForm">
-      <label>Full name</label><input name="full_name" required maxlength="120" autocomplete="name" placeholder="e.g. Ayesha Khan">
-      <label>Email</label><input name="email" type="email" required autocomplete="email" placeholder="name@example.com">
-      <label>Role</label><select name="role">
-        <option value="admin">Admin — full dashboard</option>
-        <option value="kitchen">Kitchen — orders only</option>
-      </select>
-      <div class="msg" id="inviteMsg"></div>
-      <details class="fineprint"><summary>Email not sending? Manual fallback</summary>
-        Configure Email/SMTP in Supabase, or add the user in <b>Supabase Dashboard → Authentication → Users → Add user</b>. Then return here to set their role and ask them to use <b>Forgot password?</b> to choose their own password.
-      </details>
-      <div class="actions" style="margin-top:20px"><button class="btn gold" type="submit">Send invitation</button><button class="btn" type="button" data-act="close">Cancel</button></div>
-    </form>`);
-  $('#inviteForm').onsubmit = async e => {
-    e.preventDefault();
-    const f = new FormData(e.target);
-    const btn = e.target.querySelector('button[type="submit"]');
-    btn.disabled = true; btn.textContent = 'Sending…';
-    $('#inviteMsg').style.color = 'var(--red)';
-    $('#inviteMsg').textContent = '';
-    try {
-      const out = await callStaffFunction('invite-staff', {
-        full_name: String(f.get('full_name')).trim(),
-        email: String(f.get('email')).trim(),
-        role: String(f.get('role'))
-      });
-      closeModal();
-      toast(out.message || 'Invitation sent');
-      await refreshStaff();
-    } catch (err) {
-      $('#inviteMsg').textContent = friendlyAuthError(err);
-      if (err.code === 'EMAIL_NOT_CONFIGURED') $('#inviteMsg').style.color = 'var(--gold)';
-      btn.disabled = false; btn.textContent = 'Send invitation';
-    }
-  };
-}
-function removeStaffModal(id) {
-  const p = S.staff.find(x => x.id === id);
-  if (!p || staffLocked(p)) return;
-  openModal(`<h2 style="color:var(--red)">Remove staff account</h2>
-    <p class="fineprint">This permanently deletes <b>${esc(p.full_name || p.email || 'this account')}</b>, signs them out everywhere and cannot be undone. Order history is preserved.</p>
-    <form id="removeStaffForm">
-      <label>Type <b>${esc(p.email || 'their email')}</b> to confirm</label>
-      <input id="removeStaffConfirm" autocomplete="off" required>
-      <div class="msg" id="removeStaffMsg"></div>
-      <div class="actions" style="margin-top:20px"><button class="btn red" type="submit">Remove permanently</button><button class="btn" type="button" data-act="close">Cancel</button></div>
-    </form>`);
-  $('#removeStaffForm').onsubmit = async e => {
-    e.preventDefault();
-    const typed = String($('#removeStaffConfirm').value || '').trim().toLowerCase();
-    if (typed !== String(p.email || '').trim().toLowerCase()) {
-      $('#removeStaffMsg').textContent = 'The email does not match. Nothing was removed.';
-      return;
-    }
-    const btn = e.target.querySelector('button[type="submit"]');
-    btn.disabled = true; btn.textContent = 'Removing…';
-    try {
-      const out = await callStaffFunction('manage-staff', { action: 'remove', user_id: id, confirm: true });
-      closeModal(); toast(out.message || 'Staff account removed'); await refreshStaff();
-    } catch (err) {
-      $('#removeStaffMsg').textContent = friendlyAuthError(err);
-      btn.disabled = false; btn.textContent = 'Remove permanently';
-    }
-  };
+/* ---------- customer feedback ---------- */
+function rFeedback() {
+  const all = Array.isArray(S.feedback) ? S.feedback : [];
+  const avg = all.length ? (all.reduce((sum, f) => sum + (Number(f.rating) || 0), 0) / all.length) : 0;
+  $('#v-feedback').innerHTML = `
+    <div class="top"><h2>Customer Feedback</h2><span class="pill">${all.length} responses · ${avg ? avg.toFixed(2) : '0.00'} avg ★</span></div>
+    <p class="note">Newest first, read-only. Submitted from the public feedback form.</p>
+    ${all.length ? `<div class="grid2">${all.map(f => `
+      <div class="box">
+        <div class="top" style="margin-bottom:8px"><b>${esc(f.name)}</b><span class="stars">${'★'.repeat(Number(f.rating) || 0)}${'☆'.repeat(5 - (Number(f.rating) || 0))}</span></div>
+        <p class="note" style="margin-bottom:8px">${esc(f.email || 'No email')} · ${esc(f.phone || 'No phone')} · ${esc(fullWhen(f.created_at))}</p>
+        <p style="line-height:1.6">${esc(f.comment)}</p>
+      </div>`).join('')}</div>` : '<div class="empty">No feedback yet.</div>'}`;
 }
 
-/* ---------- my account ---------- */
-async function rAccount() {
-  if (!currentProfile || !currentUser) return;
-  let factors = [], mfaError = null;
-  if (sb && sb.auth.mfa && sb.auth.mfa.listFactors) {
+/* ---------- newsletter subscribers (all admins, read-only) ---------- */
+function rSubscribers() {
+  const rows = Array.isArray(S.subscribers) ? S.subscribers : [];
+  $('#v-subscribers').innerHTML = `
+    <div class="top"><h2>Newsletter Subscribers</h2><span class="pill">${rows.length} emails</span></div>
+    <p class="note">Read-only list from the public newsletter form. Visitors can add an email, but cannot view, edit or delete this list.</p>
+    <div class="tools">
+      <button class="btn sm" id="copySubscribers" ${rows.length ? '' : 'disabled'}>Copy all emails</button>
+      <button class="btn sm" id="downloadSubscribers" ${rows.length ? '' : 'disabled'}>Download CSV</button>
+    </div>
+    ${rows.length ? `<div class="tablewrap"><table><thead><tr><th>Email</th><th>Subscribed at</th></tr></thead><tbody>${rows.map(r => `
+      <tr><td>${esc(r.email)}</td><td title="${esc(fullWhen(r.created_at))}">${esc(when(r.created_at))}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">No newsletter subscribers yet.</div>'}`;
+
+  $('#copySubscribers').onclick = async () => {
+    const text = rows.map(r => String(r.email || '')).filter(Boolean).join('\n');
     try {
-      const result = await sb.auth.mfa.listFactors();
-      factors = (result.data && result.data.totp) || [];
-      mfaError = result.error;
-    } catch (err) {
-      mfaError = err;
-    }
-  }
-  const verified = factors.find(f => f.status === 'verified');
-  const mfaHtml = mfaError
-    ? '<p class="fineprint">Two-step verification status could not be checked right now.</p>'
-    : verified
-      ? `<p class="pill ok">Enabled</p><p class="fineprint">A code from your authenticator app is required on every sign-in.</p>
-         <button class="btn sm red" id="mfaDisableBtn" style="margin-top:12px">Disable two-step verification</button>`
-      : `<p class="fineprint">No authenticator app is enrolled yet. Adding one is optional but strongly recommended for admin accounts.</p>
-         <button class="btn sm" id="mfaEnableBtn" style="margin-top:12px">Enable two-step verification</button>`;
-  $('#v-account').innerHTML = `
-    <div class="top"><h2>My Account</h2><span class="pill">${esc(roleLabel(currentProfile.role))}</span></div>
-    <div class="account-grid">
-      <div class="card">
-        <h3 style="color:var(--gold);margin-bottom:14px">Profile</h3>
-        <form id="profileForm">
-          <label>Full name</label><input name="full_name" required maxlength="120" autocomplete="name" value="${esc(currentProfile.full_name || '')}">
-          <label>Phone</label><input name="phone" autocomplete="tel" value="${esc(currentProfile.phone || '')}" placeholder="923XXXXXXXXX">
-          <label>Email</label><input value="${esc(currentProfile.email || currentUser.email || '')}" disabled>
-          <p class="fineprint">Email changes are handled in Supabase Authentication to protect sign-in identity.</p>
-          <div class="msg" id="profileMsg"></div>
-          <button class="btn gold" type="submit" style="margin-top:14px">Save profile</button>
-        </form>
-      </div>
-      <div class="card">
-        <h3 style="color:var(--gold);margin-bottom:14px">Session</h3>
-        <p class="fineprint">Signed in as <b>${esc(currentUser.email || '')}</b></p>
-        <label style="margin-top:14px">Automatically sign out after</label>
-        <select id="idleSelect">${IDLE_CHOICES.map(m => `<option value="${m}" ${idleMinutes() === m ? 'selected' : ''}>${m} minutes</option>`).join('')}</select>
-        <p class="fineprint">Any keyboard, click, scroll or touch activity resets the timer. This setting is stored only in this browser.</p>
-        <button class="btn sm red" id="signOutAllBtn" style="margin-top:14px">Sign out of all devices</button>
-      </div>
-      <div class="card">
-        <h3 style="color:var(--gold);margin-bottom:14px">Change password</h3>
-        <form id="passwordForm">
-          <label>Current password</label><input name="current_password" type="password" required autocomplete="current-password">
-          <label>New password</label><input id="pwNew" name="new_password" type="password" required minlength="10" autocomplete="new-password">
-          <div class="meter" id="pwMeter"><i></i></div><div class="meter-label" id="pwText"></div>
-          <label>Confirm new password</label><input name="confirm_password" type="password" required minlength="10" autocomplete="new-password">
-          <div class="msg" id="passwordMsg"></div>
-          <p class="fineprint">Use at least 10 characters with both letters and numbers. Reusing a recent password may be rejected by Supabase.</p>
-          <button class="btn gold" type="submit" style="margin-top:14px">Update password</button>
-        </form>
-      </div>
-      <div class="card">
-        <h3 style="color:var(--gold);margin-bottom:14px">Two-step verification</h3>
-        <div id="mfaStatus">${mfaHtml}</div>
-      </div>
-    </div>`;
-  $('#profileForm').onsubmit = async e => {
-    e.preventDefault();
-    const f = new FormData(e.target);
-    const fullName = String(f.get('full_name') || '').trim();
-    const phone = String(f.get('phone') || '').trim();
-    const btn = e.target.querySelector('button[type="submit"]');
-    btn.disabled = true; btn.textContent = 'Saving…';
-    try {
-      const { error } = await sb.from('profiles').update({
-        full_name: fullName, phone: phone || null, updated_at: new Date().toISOString()
-      }).eq('id', currentUser.id);
-      if (error) throw error;
-      currentProfile.full_name = fullName;
-      currentProfile.phone = phone || null;
-      $('#who').textContent = fullName || currentUser.email || 'Staff';
-      $('#profileMsg').style.color = 'var(--green)';
-      $('#profileMsg').textContent = 'Profile saved.';
-      toast('Profile saved');
-    } catch (err) {
-      $('#profileMsg').style.color = 'var(--red)';
-      $('#profileMsg').textContent = friendlyAuthError(err);
-    } finally {
-      btn.disabled = false; btn.textContent = 'Save profile';
-    }
-  };
-  $('#idleSelect').onchange = e => {
-    const m = Number(e.target.value);
-    if (!IDLE_CHOICES.includes(m)) return;
-    localStorage.setItem(IDLE_KEY, String(m));
-    clearTimeout(idleTimer);
-    if (!$('#app').classList.contains('hidden')) idleTimer = setTimeout(expire, idleMs());
-    toast('Auto sign-out set to ' + m + ' minutes.');
-  };
-  $('#signOutAllBtn').onclick = async () => {
-    if (!confirm('Sign out here and on every other device? You will need to sign in again.')) return;
-    const { error } = await sb.auth.signOut({ scope: 'global' });
-    if (error) { toast(friendlyAuthError(error), true); return; }
-    denyMode = false; currentProfile = null; showGate('login');
-    $('#loginMsg').style.color = 'var(--muted)';
-    $('#loginMsg').textContent = 'You were signed out of all devices.';
-  };
-  const paint = () => paintStrength('#pwNew', '#pwMeter i', '#pwText');
-  ['#pwNew'].forEach(sel => { $(sel).oninput = paint; });
-  paint();
-  $('#passwordForm').onsubmit = async e => {
-    e.preventDefault();
-    const f = new FormData(e.target);
-    const current = String(f.get('current_password') || '');
-    const next = String(f.get('new_password') || '');
-    const confirmNext = String(f.get('confirm_password') || '');
-    if (!passwordStrength(next).valid) {
-      $('#passwordMsg').style.color = 'var(--red)';
-      $('#passwordMsg').textContent = 'Use at least 10 characters with both letters and numbers.';
-      return;
-    }
-    if (next !== confirmNext) {
-      $('#passwordMsg').style.color = 'var(--red)';
-      $('#passwordMsg').textContent = 'The new passwords do not match.';
-      return;
-    }
-    const btn = e.target.querySelector('button[type="submit"]');
-    btn.disabled = true; btn.textContent = 'Updating…';
-    $('#passwordMsg').textContent = '';
-    try {
-      const { error } = await sb.auth.updateUser({ password: next, current_password: current });
-      if (error) throw error;
-      e.target.reset(); paint();
-      $('#passwordMsg').style.color = 'var(--green)';
-      $('#passwordMsg').textContent = 'Password updated. Your other sessions may need to sign in again.';
-      toast('Password updated');
-    } catch (err) {
-      $('#passwordMsg').style.color = 'var(--red)';
-      $('#passwordMsg').textContent = friendlyAuthError(err);
-    } finally {
-      btn.disabled = false; btn.textContent = 'Update password';
-    }
-  };
-  const enable = $('#mfaEnableBtn');
-  if (enable) enable.onclick = mfaEnrollModal;
-  const disable = $('#mfaDisableBtn');
-  if (disable) disable.onclick = async () => {
-    if (!verified) return;
-    if (!confirm('Disable two-step verification for your account?')) return;
-    disable.disabled = true; disable.textContent = 'Disabling…';
-    try {
-      const { error } = await sb.auth.mfa.unenroll({ factorId: verified.id });
-      if (error) throw error;
-      toast('Two-step verification disabled');
-      await rAccount();
-    } catch (err) {
-      toast(friendlyAuthError(err), true);
-      disable.disabled = false; disable.textContent = 'Disable two-step verification';
-    }
-  };
-}
-async function mfaEnrollModal() {
-  try {
-    const existing = await sb.auth.mfa.listFactors();
-    if (existing.error) throw existing.error;
-    const old = (existing.data && existing.data.totp) || [];
-    for (const factor of old) {
-      if (factor.status !== 'verified') await sb.auth.mfa.unenroll({ factorId: factor.id });
-    }
-    const { data, error } = await sb.auth.mfa.enroll({
-      factorType: 'totp', friendlyName: 'AURELIA staff account'
-    });
-    if (error) throw error;
-    mfaEnrollment = data;
-    openModal(`<h2 style="color:var(--gold)">Set up two-step verification</h2>
-      <p class="fineprint">Scan this QR code with Google Authenticator, Microsoft Authenticator, 1Password or another TOTP app, then enter the 6-digit code.</p>
-      <div class="qrbox"><img src="${esc(data.totp.qr_code)}" alt="Authenticator QR code"></div>
-      <p class="fineprint">Can’t scan? Enter this secret manually:</p>
-      <div class="secretbox">${esc(data.totp.secret)}</div>
-      <label style="margin-top:14px">6-digit code</label>
-      <input id="mfaEnrollCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456">
-      <div class="msg" id="mfaEnrollMsg"></div>
-      <div class="actions" style="margin-top:20px"><button class="btn gold" id="mfaEnrollVerify">Verify and enable</button><button class="btn" type="button" data-act="close">Cancel</button></div>`);
-    $('#mfaEnrollVerify').onclick = async () => {
-      const code = String($('#mfaEnrollCode').value || '').replace(/\D/g, '');
-      if (code.length !== 6) { $('#mfaEnrollMsg').textContent = 'Enter the 6-digit code from your app.'; return; }
-      const btn = $('#mfaEnrollVerify');
-      btn.disabled = true; btn.textContent = 'Verifying…';
-      $('#mfaEnrollMsg').textContent = '';
-      try {
-        const challenge = await sb.auth.mfa.challenge({ factorId: data.id });
-        if (challenge.error) throw challenge.error;
-        const verified = await sb.auth.mfa.verify({ factorId: data.id, challengeId: challenge.data.id, code });
-        if (verified.error) throw verified.error;
-        closeModal(); mfaEnrollment = null;
-        toast('Two-step verification enabled');
-        await rAccount();
-      } catch (err) {
-        $('#mfaEnrollMsg').textContent = friendlyAuthError(err);
-        btn.disabled = false; btn.textContent = 'Verify and enable';
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(text);
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta); ta.select();
+        const ok = document.execCommand('copy'); ta.remove();
+        if (!ok) throw new Error('Copy failed');
       }
-    };
-  } catch (err) {
-    toast(friendlyAuthError(err), true);
-  }
+      toast('Copied ' + rows.length + ' email addresses.');
+    } catch (e) {
+      toast('Could not copy emails. Try Download CSV instead.', true);
+    }
+  };
+  $('#downloadSubscribers').onclick = () => {
+    downloadCsv([['Email', 'Subscribed at'], ...rows.map(r => [r.email, fullWhen(r.created_at)])], 'newsletter-subscribers.csv');
+  };
+}
+
+/* ---------- account security ---------- */
+function rSecurity() {
+  $('#v-security').innerHTML = `
+    <div class="top"><h2>Change Password</h2><span class="pill">${esc(currentUser && currentUser.email ? currentUser.email : '')}</span></div>
+    <p class="note">You can change only your own password. The existing owner account is never modified by another admin.</p>
+    <div class="box" style="max-width:520px">
+      <form id="changePasswordForm">
+        <label>Current password</label><input name="currentPassword" type="password" autocomplete="current-password" required>
+        <label>New password</label><input name="newPassword" type="password" autocomplete="new-password" minlength="8" required>
+        <label>Confirm new password</label><input name="confirmPassword" type="password" autocomplete="new-password" minlength="8" required>
+        <div class="actions" style="margin-top:20px"><button class="btn gold" type="submit">Update password</button></div>
+        <p class="note" id="passwordMsg" style="margin:14px 0 0"></p>
+      </form>
+    </div>`;
+  $('#changePasswordForm').onsubmit = async e => {
+    e.preventDefault();
+    const f = new FormData(e.target);
+    const next = String(f.get('newPassword') || '');
+    const msg = $('#passwordMsg');
+    if (next !== String(f.get('confirmPassword') || '')) { msg.textContent = 'New passwords do not match.'; return; }
+    msg.textContent = 'Updating…';
+    try {
+      const data = await callFunction('admin-actions', {
+        action: 'change_password', currentPassword: f.get('currentPassword'), newPassword: next
+      });
+      msg.textContent = data.message || 'Password changed.';
+      e.target.reset();
+    } catch (err) {
+      msg.textContent = (err && err.message) || 'Could not change the password.';
+    }
+  };
 }
 
 /* ---------- delegated events ---------- */
@@ -1747,6 +1481,16 @@ document.addEventListener('click', async e => {
   const b = e.target.closest('[data-act]'); if (!b) return;
   const act = b.dataset.act, id = b.dataset.id;
   if (act === 'close') closeModal();
+  else if (act === 'act-apply') {
+    S.actFilter = {
+      admin: ($('#actAdmin') || {}).value || '',
+      action: ($('#actAction') || {}).value || '',
+      from: ($('#actFrom') || {}).value || '',
+      to: ($('#actTo') || {}).value || ''
+    };
+    rActivity();
+  }
+  else if (act === 'act-clear') { S.actFilter = { admin: '', action: '', from: '', to: '' }; rActivity(); }
   else if (act === 'oview') orderModal(id);
   else if (act === 'print-receipt') printOrderReceipt(id);
   else if (act === 'print-period') printPeriodReport();
@@ -1757,8 +1501,6 @@ document.addEventListener('click', async e => {
   else if (act === 'movecat') moveCat(id, b.dataset.dir);
   else if (act === 'newcoupon') couponModal();
   else if (act === 'editowner') ownerModal(id);
-  else if (act === 'invite') inviteModal();
-  else if (act === 'staffremove') removeStaffModal(id);
   else if (act === 'accept') {
     if (!confirm('Accept this order? The other owners will see that you are handling it.')) return;
     const { error } = await sb.from('orders')
@@ -1822,24 +1564,6 @@ document.addEventListener('change', async e => {
   else if (act === 'cactive') upd('coupons', { is_active: el.checked }, 'coupons');
   else if (act === 'catvisible') upd('categories', { is_active: el.checked }, 'cats');
   else if (act === 'ownernotify') upd('owner_contacts', { notify_whatsapp: el.checked }, 'owners');
-  else if (act === 'staffrole' || act === 'staffactive') {
-    const isRole = act === 'staffrole';
-    if (!isRole && !el.checked && !confirm('Disable this staff account? Their access is blocked immediately.')) {
-      render(); return;
-    }
-    el.disabled = true;
-    const body = isRole
-      ? { action: 'set_role', user_id: id, role: el.value }
-      : { action: 'set_active', user_id: id, active: el.checked };
-    try {
-      const out = await callStaffFunction('manage-staff', body);
-      toast(out.message || 'Staff account updated');
-      await refreshStaff();
-    } catch (err) {
-      toast(friendlyAuthError(err), true);
-      render();
-    }
-  }
 });
 
 boot();

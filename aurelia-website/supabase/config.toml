@@ -1,0 +1,13 @@
+# Supabase Edge Function configuration for AURELIA admin features.
+# auth-flow and public-feedback use auth: 'publishable', so the platform JWT
+# check must be disabled. admin-actions uses auth: 'user' and keeps the default
+# JWT check enabled; withSupabase verifies the JWT again inside the handler.
+
+[functions.auth-flow]
+verify_jwt = false
+
+[functions.public-feedback]
+verify_jwt = false
+
+[functions.admin-actions]
+verify_jwt = true

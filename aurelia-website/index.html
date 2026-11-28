@@ -62,6 +62,32 @@
     .insta-tile:hover span { opacity: 1; }
 
     .highlights { margin-top: -1px; }
+
+    /* ---- Customer feedback (additive form section) ---- */
+    #customer-feedback .feedback-card { max-width: 760px; margin: 0 auto; padding: clamp(24px, 4vw, 44px); border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+    #customer-feedback .feedback-card .section-head { margin-bottom: 26px; }
+    #customer-feedback .fb-grid { display: grid; grid-template-columns: 1fr; gap: 16px; }
+    @media (min-width: 620px) { #customer-feedback .fb-grid { grid-template-columns: 1fr 1fr; } }
+    #customer-feedback .fb-field { display: grid; gap: 7px; margin: 0; min-width: 0; }
+    #customer-feedback .fb-field > span,
+    #customer-feedback .fb-field > legend { font-size: .9rem; font-weight: 600; }
+    #customer-feedback .fb-field small { font-weight: 400; color: var(--text-muted); }
+    #customer-feedback .fb-field .input,
+    #customer-feedback .fb-field .textarea { width: 100%; }
+    #customer-feedback .fb-full { grid-column: 1 / -1; }
+    #customer-feedback .cf-fieldset { border: 0; padding: 0; }
+    #customer-feedback .fb-stars { display: flex; gap: 8px; flex-wrap: wrap; }
+    #customer-feedback .fb-stars label { cursor: pointer; }
+    #customer-feedback .fb-stars input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+    #customer-feedback .fb-stars b { display: grid; place-items: center; width: 42px; height: 42px; border: 1px solid var(--border); border-radius: 12px; font-size: 1.2rem; color: var(--text-muted); }
+    #customer-feedback .fb-stars input:checked + b { border-color: var(--gold); background: rgba(201, 162, 77, .16); color: var(--gold-text); }
+    #customer-feedback .fb-stars input:focus-visible + b { outline: 2px solid var(--gold-text); outline-offset: 2px; }
+    #customer-feedback .fb-status { min-height: 1.5em; margin: 14px 0 0; font-weight: 600; }
+    #customer-feedback .fb-status.is-error { color: #E2745D; }
+    #customer-feedback .fb-status.is-success { color: #6FB07A; }
+    [data-theme="light"] #customer-feedback .fb-status.is-error { color: #9C2E1B; }
+    [data-theme="light"] #customer-feedback .fb-status.is-success { color: #6E521B; }
+    #customer-feedback .honeypot { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
   </style>
 </head>
 <body>
@@ -395,6 +421,67 @@
     </div>
   </section>
 
+  <!-- ============ CUSTOMER FEEDBACK ============ -->
+  <section class="section section-alt" id="customer-feedback" aria-labelledby="feedback-title">
+    <div class="container">
+      <div class="feedback-card reveal">
+        <div class="section-head text-center" style="align-items:center">
+          <span class="eyebrow">Your experience matters</span>
+          <h2 id="feedback-title">Customer Feedback</h2>
+          <p class="body-copy mt-sm">Tell our team what you enjoyed and what we can improve. It takes less than a minute.</p>
+        </div>
+
+        <form id="customerFeedbackForm" novalidate>
+          <div class="fb-grid">
+            <label class="fb-field" for="cfName">
+              <span>Your name</span>
+              <input class="input" id="cfName" name="name" type="text" autocomplete="name" maxlength="80" placeholder="Your full name" required aria-required="true" aria-invalid="false" aria-describedby="cfNameError">
+              <span class="field-error" id="cfNameError" aria-live="polite"></span>
+            </label>
+
+            <label class="fb-field" for="cfEmail">
+              <span>Email <small>(optional)</small></span>
+              <input class="input" id="cfEmail" name="email" type="email" autocomplete="email" maxlength="254" placeholder="you@example.com" aria-invalid="false" aria-describedby="cfEmailError">
+              <span class="field-error" id="cfEmailError" aria-live="polite"></span>
+            </label>
+
+            <label class="fb-field" for="cfPhone">
+              <span>Phone <small>(optional)</small></span>
+              <input class="input" id="cfPhone" name="phone" type="tel" autocomplete="tel" maxlength="20" placeholder="923XXXXXXXXX" aria-invalid="false" aria-describedby="cfPhoneError">
+              <span class="field-error" id="cfPhoneError" aria-live="polite"></span>
+            </label>
+
+            <fieldset class="fb-field fb-full cf-fieldset">
+              <legend>Your rating</legend>
+              <div class="fb-stars" id="cfStars" role="radiogroup" aria-label="Rating from 1 to 5 stars">
+                <label><input type="radio" name="rating" value="1" aria-label="1 star" aria-invalid="false" aria-describedby="cfRatingError"><b aria-hidden="true">★</b></label>
+                <label><input type="radio" name="rating" value="2" aria-label="2 stars" aria-invalid="false" aria-describedby="cfRatingError"><b aria-hidden="true">★</b></label>
+                <label><input type="radio" name="rating" value="3" aria-label="3 stars" aria-invalid="false" aria-describedby="cfRatingError"><b aria-hidden="true">★</b></label>
+                <label><input type="radio" name="rating" value="4" aria-label="4 stars" aria-invalid="false" aria-describedby="cfRatingError"><b aria-hidden="true">★</b></label>
+                <label><input type="radio" name="rating" value="5" aria-label="5 stars" aria-invalid="false" aria-describedby="cfRatingError"><b aria-hidden="true">★</b></label>
+              </div>
+              <span class="field-error" id="cfRatingError" aria-live="polite"></span>
+            </fieldset>
+
+            <label class="fb-field fb-full" for="cfComment">
+              <span>Your comment</span>
+              <textarea class="textarea" id="cfComment" name="comment" rows="6" maxlength="2000" placeholder="What did you enjoy? What could we improve?" required aria-required="true" aria-invalid="false" aria-describedby="cfCommentError"></textarea>
+              <span class="field-error" id="cfCommentError" aria-live="polite"></span>
+            </label>
+
+            <div class="honeypot" aria-hidden="true">
+              <label for="cfWebsite">Website</label>
+              <input id="cfWebsite" name="website" type="text" tabindex="-1" autocomplete="off">
+            </div>
+          </div>
+
+          <button class="btn btn-gold" id="cfSubmit" type="submit" style="margin-top:22px">Send feedback</button>
+          <p class="fb-status" id="cfStatus" role="status" aria-live="polite"></p>
+        </form>
+      </div>
+    </div>
+  </section>
+
 </main>
 
 <!-- ============ SHARED FOOTER (identical on every public page) ============ -->
@@ -648,6 +735,208 @@
         }, 12000);
       }
     });
+  })();
+
+  /* ---- index.html page-specific script: customer feedback form ---- */
+  (function () {
+    "use strict";
+
+    var form = document.getElementById("customerFeedbackForm");
+    if (!form) return;
+
+    var nameInput = document.getElementById("cfName");
+    var emailInput = document.getElementById("cfEmail");
+    var phoneInput = document.getElementById("cfPhone");
+    var commentInput = document.getElementById("cfComment");
+    var websiteInput = document.getElementById("cfWebsite");
+    var ratingInputs = Array.prototype.slice.call(form.querySelectorAll('input[name="rating"]'));
+    var button = document.getElementById("cfSubmit");
+    var status = document.getElementById("cfStatus");
+    var COOLDOWN_MS = 60 * 1000;
+    var STORAGE_KEY = "aureliaCustomerFeedbackSentAt";
+    var startedAt = Date.now();
+    var cooldownTimer = null;
+    var textInputs = [nameInput, emailInput, phoneInput, commentInput];
+
+    function message(text, kind) {
+      status.textContent = text;
+      status.className = "fb-status" + (kind ? " is-" + kind : "");
+    }
+
+    function setFieldError(input, text) {
+      var id = input.getAttribute("aria-describedby");
+      var error = id ? document.getElementById(id) : null;
+      if (error) error.textContent = text;
+      input.classList.toggle("is-invalid", Boolean(text));
+      input.setAttribute("aria-invalid", text ? "true" : "false");
+    }
+
+    function setRatingError(text) {
+      var error = document.getElementById("cfRatingError");
+      if (error) error.textContent = text;
+      ratingInputs.forEach(function (input) {
+        input.setAttribute("aria-invalid", text ? "true" : "false");
+      });
+    }
+
+    function fieldMessage(input) {
+      var value = input.value.trim();
+      if (input === nameInput) {
+        if (value.length < 2 || value.length > 80) return "Enter your name (2–80 characters).";
+      } else if (input === emailInput) {
+        if (value && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) return "Enter a valid email address, or leave this blank.";
+      } else if (input === phoneInput) {
+        var digits = value.replace(/\D/g, "");
+        if (digits && (digits.length < 10 || digits.length > 15)) return "Enter a valid phone number, or leave this blank.";
+      } else if (input === commentInput) {
+        if (value.length < 10 || value.length > 2000) return "Write at least 10 characters (2000 maximum).";
+      }
+      return "";
+    }
+
+    function selectedRating() {
+      var checked = form.querySelector('input[name="rating"]:checked');
+      return checked ? Number(checked.value) : 0;
+    }
+
+    function validate() {
+      var firstInvalid = null;
+      textInputs.forEach(function (input) {
+        var text = fieldMessage(input);
+        setFieldError(input, text);
+        if (text && !firstInvalid) firstInvalid = input;
+      });
+      var rating = selectedRating();
+      setRatingError(rating ? "" : "Choose a rating from 1 to 5 stars.");
+      if (!rating && !firstInvalid) firstInvalid = ratingInputs[0];
+      return firstInvalid;
+    }
+
+    function readSentAt() {
+      try { return Number(window.localStorage.getItem(STORAGE_KEY)) || 0; } catch (e) { return 0; }
+    }
+
+    function storeSentAt(value) {
+      try { window.localStorage.setItem(STORAGE_KEY, String(value)); } catch (e) { /* ignored */ }
+    }
+
+    function remainingMs() {
+      return Math.max(0, readSentAt() + COOLDOWN_MS - Date.now());
+    }
+
+    function applyCooldown() {
+      var left = remainingMs();
+      if (!left) {
+        button.disabled = false;
+        button.textContent = "Send feedback";
+        if (cooldownTimer) {
+          window.clearInterval(cooldownTimer);
+          cooldownTimer = null;
+        }
+        return;
+      }
+      button.disabled = true;
+      button.textContent = "Wait " + Math.ceil(left / 1000) + "s";
+      if (!cooldownTimer) cooldownTimer = window.setInterval(applyCooldown, 1000);
+    }
+
+    function waitForMinimumTime() {
+      return new Promise(function (resolve) {
+        var wait = Math.max(0, 2100 - (Date.now() - startedAt));
+        if (!wait) resolve();
+        else window.setTimeout(resolve, wait);
+      });
+    }
+
+    async function callFunction(payload) {
+      var api = window.AureliaSupabase;
+      if (!api || typeof api.whenReady !== "function") {
+        throw new Error("The feedback service is not available yet. Please refresh and try again.");
+      }
+      var client = await api.whenReady();
+      var request = client.functions.invoke("public-feedback", { body: payload });
+      if (typeof api.withTimeout === "function") request = api.withTimeout(request, "Feedback", 15000);
+      var result = await request;
+      if (result.error) {
+        var text = api.friendlyError ? api.friendlyError(result.error) : (result.error.message || "We couldn't send your feedback. Please try again.");
+        try {
+          var detail = await result.error.context.json();
+          if (detail && detail.error) text = detail.error;
+        } catch (e) { /* use the friendly message */ }
+        throw new Error(text);
+      }
+      return result.data;
+    }
+
+    textInputs.forEach(function (input) {
+      input.addEventListener("blur", function () { setFieldError(input, fieldMessage(input)); });
+      input.addEventListener("input", function () {
+        if (input.classList.contains("is-invalid")) setFieldError(input, fieldMessage(input));
+      });
+    });
+    ratingInputs.forEach(function (input) {
+      input.addEventListener("change", function () { setRatingError(""); });
+    });
+
+    form.addEventListener("submit", async function (event) {
+      event.preventDefault();
+      message("");
+
+      var left = remainingMs();
+      if (left > 0) {
+        message("Thank you — please wait " + Math.ceil(left / 1000) + " seconds before sending again.", "success");
+        applyCooldown();
+        return;
+      }
+
+      /* Hidden spam field: accept quietly, without calling the function. */
+      if (websiteInput.value.trim()) {
+        form.reset();
+        textInputs.forEach(function (input) { setFieldError(input, ""); });
+        message("Thank you — your feedback has been received.", "success");
+        return;
+      }
+
+      var firstInvalid = validate();
+      if (firstInvalid) {
+        message("Please check the highlighted fields.", "error");
+        firstInvalid.focus();
+        return;
+      }
+
+      button.disabled = true;
+      button.textContent = "Sending…";
+      try {
+        var payload = {
+          name: nameInput.value.trim(),
+          email: emailInput.value.trim(),
+          phone: phoneInput.value.trim(),
+          rating: selectedRating(),
+          comment: commentInput.value.trim(),
+          website: websiteInput.value,
+          elapsedSeconds: (Date.now() - startedAt) / 1000
+        };
+        /* The deployed function expects at least two seconds of elapsed time. */
+        await waitForMinimumTime();
+        payload.elapsedSeconds = (Date.now() - startedAt) / 1000;
+        await callFunction(payload);
+
+        form.reset();
+        textInputs.forEach(function (input) { setFieldError(input, ""); });
+        setRatingError("");
+        startedAt = Date.now();
+        storeSentAt(startedAt);
+        message("Thank you — your feedback has been received.", "success");
+      } catch (error) {
+        message(error && error.message ? error.message : "We couldn't send your feedback. Please try again.", "error");
+      } finally {
+        button.disabled = false;
+        button.textContent = "Send feedback";
+        applyCooldown();
+      }
+    });
+
+    applyCooldown();
   })();
 </script>
 

@@ -368,6 +368,33 @@
   }
 
   /* ---------------------------------------------------------------------
+     5a. Customer feedback links (additive, shared by every public page)
+     --------------------------------------------------------------------- */
+  function initFeedbackLinks() {
+    var path = window.location.pathname || "";
+    var onHome = /(^|\/)index\.html?$/i.test(path) || path === "" || path.endsWith("/");
+    var href = onHome ? "#customer-feedback" : "index.html#customer-feedback";
+
+    function addItem(list) {
+      if (!list || list.tagName !== "UL") return;
+      if (list.querySelector('a[href$="#customer-feedback"]')) return;
+      var item = document.createElement("li");
+      var link = document.createElement("a");
+      link.href = href;
+      link.textContent = "Feedback";
+      item.appendChild(link);
+      list.appendChild(item);
+    }
+
+    var navList = document.querySelector("#primary-navigation ul");
+    addItem(navList);
+
+    document.querySelectorAll(".site-footer .footer-col h3").forEach(function (heading) {
+      if (heading.textContent.trim() === "Explore") addItem(heading.nextElementSibling);
+    });
+  }
+
+  /* ---------------------------------------------------------------------
      6. Scroll reveal
      --------------------------------------------------------------------- */
   function initReveal() {
@@ -741,19 +768,97 @@
      --------------------------------------------------------------------- */
   function initNewsletter() {
     document.querySelectorAll("form[data-newsletter]").forEach(function (form) {
-      form.addEventListener("submit", function (e) {
+      var input = form.querySelector('input[type="email"]');
+      var button = form.querySelector('button[type="submit"]');
+      if (!input) return;
+
+      var COOLDOWN_MS = 60 * 1000;
+      var STORAGE_KEY = "aurelia_newsletter_sent_at";
+      var cooldownTimer = null;
+
+      function remainingMs() {
+        var sentAt = Number(store.get(STORAGE_KEY)) || 0;
+        return Math.max(0, sentAt + COOLDOWN_MS - Date.now());
+      }
+
+      function refreshButton() {
+        if (!button) return;
+        var left = remainingMs();
+        button.disabled = left > 0;
+        button.textContent = left > 0 ? "Wait " + Math.ceil(left / 1000) + "s" : "Join the list";
+        if (left > 0 && !cooldownTimer) cooldownTimer = window.setInterval(refreshButton, 1000);
+        if (!left && cooldownTimer) {
+          window.clearInterval(cooldownTimer);
+          cooldownTimer = null;
+        }
+      }
+
+      function friendlyError(error) {
+        var code = error && error.code ? String(error.code) : "";
+        var raw = error && error.message ? String(error.message) : "";
+        if (code === "23505" || /duplicate|unique|already exists/i.test(raw)) {
+          return "You're already on the list — thanks for joining.";
+        }
+        if (/not configured/i.test(raw)) {
+          return "The newsletter service is not configured yet. Please try again later.";
+        }
+        if (/permission denied|row-level security|policy/i.test(raw)) {
+          return "We couldn't save your email right now. Please try again later.";
+        }
+        if (/relation|does not exist|no such table/i.test(raw)) {
+          return "Newsletter storage is not ready yet. Please try again later.";
+        }
+        var api = window.AureliaSupabase;
+        if (api && typeof api.friendlyError === "function") return api.friendlyError(error);
+        return "We couldn't save your email. Please try again.";
+      }
+
+      async function saveSubscriber(email) {
+        var api = window.AureliaSupabase;
+        if (!api || typeof api.whenReady !== "function") {
+          throw new Error("The newsletter service is not available yet. Please refresh and try again.");
+        }
+        var client = await api.whenReady();
+        var request = client.from("newsletter_subscribers").insert({ email: email });
+        if (typeof api.withTimeout === "function") request = api.withTimeout(request, "Newsletter", 12000);
+        var result = await request;
+        if (result.error) throw result.error;
+        return result;
+      }
+
+      form.addEventListener("submit", async function (e) {
         e.preventDefault();
-        var input = form.querySelector('input[type="email"]');
-        if (!input || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.value.trim())) {
-          toast("Enter a valid email address.", true);
+        var left = remainingMs();
+        if (left > 0) {
+          toast("Thanks — please wait " + Math.ceil(left / 1000) + " seconds before trying again.", true);
+          refreshButton();
           return;
         }
-        var list = store.json("aurelia_newsletter", []);
-        if (list.indexOf(input.value.trim()) === -1) list.push(input.value.trim());
-        store.set("aurelia_newsletter", JSON.stringify(list));
-        input.value = "";
-        toast("You are on the list. Thank you.");
+
+        var email = input.value.trim().toLowerCase();
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
+          toast("Enter a valid email address.", true);
+          input.focus();
+          return;
+        }
+
+        if (button) {
+          button.disabled = true;
+          button.textContent = "Joining…";
+        }
+        try {
+          await saveSubscriber(email);
+          store.set(STORAGE_KEY, String(Date.now()));
+          input.value = "";
+          toast("You are on the list. Thank you.");
+        } catch (error) {
+          toast(friendlyError(error), true);
+        } finally {
+          refreshButton();
+        }
       });
+
+      refreshButton();
     });
   }
 
@@ -843,6 +948,7 @@
     initTheme();
     initHeader();
     initMobileNav();
+    initFeedbackLinks();
     initActiveNav();
     initReveal();
     initCounters();

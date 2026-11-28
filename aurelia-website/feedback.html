@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Feedback | AURELIA</title>
+  <meta name="description" content="Share your AURELIA dining experience with our team.">
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/animations.css">
+  <style>
+    .fb-wrap{min-height:100vh;padding:clamp(24px,5vw,72px) 20px;background:var(--bg)}
+    .fb-card{max-width:720px;margin:0 auto;padding:clamp(24px,4vw,44px);border:1px solid var(--border);border-radius:var(--radius);background:var(--surface)}
+    .fb-card h1{font-family:var(--font-display);font-size:clamp(2rem,5vw,3rem);color:var(--gold-text);margin-bottom:10px}
+    .fb-card p.lead{color:var(--text-muted);line-height:1.6;margin-bottom:26px}
+    .fb-grid{display:grid;gap:16px}
+    @media(min-width:620px){.fb-grid{grid-template-columns:1fr 1fr}.fb-full{grid-column:1/-1}}
+    .fb-field{display:grid;gap:7px}
+    .fb-field span{font-size:.9rem;font-weight:600}
+    .fb-field small{font-weight:400;color:var(--text-muted)}
+    .fb-field input,.fb-field textarea,.fb-field select{width:100%;padding:12px 14px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg);color:var(--text);font:inherit}
+    .fb-stars{display:flex;gap:8px;flex-wrap:wrap}
+    .fb-stars label{cursor:pointer}
+    .fb-stars input{position:absolute;opacity:0;width:1px;height:1px}
+    .fb-stars b{display:grid;place-items:center;width:42px;height:42px;border:1px solid var(--border);border-radius:12px;font-size:1.2rem;color:var(--text-muted)}
+    .fb-stars input:checked + b{border-color:var(--gold);background:rgba(201,162,77,.16);color:var(--gold-text)}
+    .fb-status{min-height:1.5em;margin-top:14px;font-weight:600}
+    .fb-status.is-error{color:#E2745D}.fb-status.is-success{color:#6FB07A}
+    .honeypot{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+    .fb-links{margin-top:22px;display:flex;gap:18px;flex-wrap:wrap}
+    .fb-links a{color:var(--gold-text)}
+  </style>
+  <script src="js/supabase-config.js" defer></script>
+  <script src="js/supabase-client.js" defer></script>
+</head>
+<body class="admin-body">
+  <main class="fb-wrap">
+    <section class="fb-card">
+      <span class="eyebrow">Your experience matters</span>
+      <h1>Tell us how we did</h1>
+      <p class="lead">Your feedback goes straight to the AURELIA team. It takes less than a minute.</p>
+
+      <form id="feedbackForm" novalidate>
+        <div class="fb-grid">
+          <label class="fb-field">
+            <span>Your name</span>
+            <input id="fbName" name="name" type="text" autocomplete="name" maxlength="80" placeholder="Your full name" required>
+          </label>
+          <label class="fb-field">
+            <span>Email <small>(optional)</small></span>
+            <input id="fbEmail" name="email" type="email" autocomplete="email" maxlength="254" placeholder="you@example.com">
+          </label>
+          <label class="fb-field">
+            <span>Phone <small>(optional)</small></span>
+            <input id="fbPhone" name="phone" type="tel" autocomplete="tel" maxlength="20" placeholder="923XXXXXXXXX">
+          </label>
+          <div class="fb-field fb-full">
+            <span>Your rating</span>
+            <div class="fb-stars" id="fbStars" role="radiogroup" aria-label="Rating from 1 to 5 stars">
+              <label><input type="radio" name="rating" value="1"><b aria-hidden="true">★</b><span class="sr-only">1 star</span></label>
+              <label><input type="radio" name="rating" value="2"><b aria-hidden="true">★</b><span class="sr-only">2 stars</span></label>
+              <label><input type="radio" name="rating" value="3"><b aria-hidden="true">★</b><span class="sr-only">3 stars</span></label>
+              <label><input type="radio" name="rating" value="4"><b aria-hidden="true">★</b><span class="sr-only">4 stars</span></label>
+              <label><input type="radio" name="rating" value="5"><b aria-hidden="true">★</b><span class="sr-only">5 stars</span></label>
+            </div>
+          </div>
+          <label class="fb-field fb-full">
+            <span>Your comment</span>
+            <textarea id="fbComment" name="comment" rows="6" maxlength="2000" placeholder="What did you enjoy? What could we improve?" required></textarea>
+          </label>
+          <div class="honeypot" aria-hidden="true">
+            <label for="fbWebsite">Website</label>
+            <input id="fbWebsite" name="website" type="text" tabindex="-1" autocomplete="off">
+          </div>
+        </div>
+        <button class="btn btn-gold" id="fbSubmit" type="submit" style="margin-top:22px">Send feedback</button>
+        <p class="fb-status" id="fbStatus" role="status" aria-live="polite"></p>
+      </form>
+
+      <div class="fb-links"><a href="index.html">Back to AURELIA</a><a href="contact.html">Contact us instead</a></div>
+    </section>
+  </main>
+
+  <script>
+  (function () {
+    "use strict";
+    var startedAt = Date.now();
+    var form = document.getElementById("feedbackForm");
+    var status = document.getElementById("fbStatus");
+    var button = document.getElementById("fbSubmit");
+
+    function message(text, kind) {
+      status.textContent = text;
+      status.className = "fb-status" + (kind ? " is-" + kind : "");
+    }
+
+    function selectedRating() {
+      var checked = form.querySelector('input[name="rating"]:checked');
+      return checked ? Number(checked.value) : 0;
+    }
+
+    async function callFunction(payload) {
+      var client = await window.AureliaSupabase.whenReady();
+      var result = await client.functions.invoke("public-feedback", { body: payload });
+      if (result.error) {
+        var text = result.error.message || "Please try again.";
+        try {
+          var detail = await result.error.context.json();
+          if (detail && detail.error) text = detail.error;
+        } catch (e) {}
+        throw new Error(text);
+      }
+      return result.data;
+    }
+
+    form.addEventListener("submit", async function (event) {
+      event.preventDefault();
+      message("");
+      var name = document.getElementById("fbName").value.trim();
+      var email = document.getElementById("fbEmail").value.trim();
+      var phone = document.getElementById("fbPhone").value.trim();
+      var comment = document.getElementById("fbComment").value.trim();
+      var rating = selectedRating();
+
+      if (name.length < 2 || rating < 1 || comment.length < 10) {
+        message("Add your name, a star rating and at least 10 characters of comment.", "error");
+        return;
+      }
+
+      button.disabled = true;
+      button.textContent = "Sending…";
+      try {
+        await callFunction({
+          name: name,
+          email: email,
+          phone: phone,
+          rating: rating,
+          comment: comment,
+          website: document.getElementById("fbWebsite").value,
+          elapsedSeconds: (Date.now() - startedAt) / 1000
+        });
+        form.reset();
+        startedAt = Date.now();
+        message("Thank you — your feedback has been received.", "success");
+      } catch (error) {
+        message(error && error.message ? error.message : "Please try again.", "error");
+      } finally {
+        button.disabled = false;
+        button.textContent = "Send feedback";
+      }
+    });
+  })();
+  </script>
+</body>
+</html>
