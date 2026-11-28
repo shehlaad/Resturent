@@ -204,6 +204,7 @@ td select{padding:6px 10px;border-radius:999px;width:auto}
     <button class="nav hidden" data-view="admins" data-owner-only>Manage Admins</button>
     <button class="nav" data-view="activity">Activity</button>
     <button class="nav" data-view="feedback">Feedback</button>
+    <button class="nav" data-view="subscribers">Subscribers</button>
     <button class="nav" data-view="security">Change Password</button>
     <div class="spacer"></div>
     <div style="padding:0 10px;color:var(--muted);font-size:12px" id="who"></div>
@@ -222,6 +223,7 @@ td select{padding:6px 10px;border-radius:999px;width:auto}
     <section id="v-admins" class="hidden"></section>
     <section id="v-activity" class="hidden"></section>
     <section id="v-feedback" class="hidden"></section>
+    <section id="v-subscribers" class="hidden"></section>
     <section id="v-security" class="hidden"></section>
   </main>
 </div>
@@ -247,7 +249,7 @@ let sb = null, view = 'overview', charts = {}, currentUser = null, isOwner = fal
 let idleTimer = null, idleWatching = false, authUnsub = null, denyMode = false, liveChannel = null;
 const S = {
   orders: [], items: [], cats: [], res: [], msgs: [], coupons: [],
-  owners: [], profiles: [], audit: [], activity: [], feedback: [], admins: [],
+  owners: [], profiles: [], audit: [], activity: [], feedback: [], subscribers: [], admins: [],
   ordFilter: '', ordSearch: '', menuSearch: '',
   actFilter: { admin: '', action: '', from: '', to: '' },
   earningsPeriod: 'daily', earningsRange: null
@@ -756,18 +758,19 @@ async function loadAll() {
     sb.from('profiles').select('id,full_name,role').order('full_name').limit(200),
     sb.from('admin_activity_log').select('*').order('created_at', { ascending: false }).limit(500),
     sb.from('customer_feedback').select('*').order('created_at', { ascending: false }).limit(500),
+    sb.from('newsletter_subscribers').select('id,email,created_at').order('created_at', { ascending: false }).limit(5000),
     isOwner
       ? callFunction('admin-actions', { action: 'list_admins' })
           .then(d => ({ data: d.admins || [], error: null }))
           .catch(e => ({ data: [], error: e }))
       : Promise.resolve({ data: [], error: null })
   ];
-  const [o, m, c, r, g, cp, al, oc, pr, aa, fb, ad] = await Promise.all(q);
-  [o, m, c, r, g, cp, al, oc, pr, aa, fb, ad].forEach(x => { if (x.error) toast(x.error.message, true); });
+  const [o, m, c, r, g, cp, al, oc, pr, aa, fb, ns, ad] = await Promise.all(q);
+  [o, m, c, r, g, cp, al, oc, pr, aa, fb, ns, ad].forEach(x => { if (x.error) toast(x.error.message, true); });
   S.orders = o.data || []; S.items = m.data || []; S.cats = c.data || [];
   S.res = r.data || []; S.msgs = g.data || []; S.coupons = cp.data || [];
   S.audit = al.data || []; S.owners = oc.data || []; S.profiles = pr.data || [];
-  S.activity = aa.data || []; S.feedback = fb.data || []; S.admins = ad.data || [];
+  S.activity = aa.data || []; S.feedback = fb.data || []; S.subscribers = ns.data || []; S.admins = ad.data || [];
   badges();
 }
 async function refreshOrders() {
@@ -803,11 +806,11 @@ function badges() {
 }
 
 /* ---------- navigation ---------- */
-const VIEWS = ['overview','orders','reports','menu','categories','reservations','messages','coupons','owners','admins','activity','feedback','security'];
+const VIEWS = ['overview','orders','reports','menu','categories','reservations','messages','coupons','owners','admins','activity','feedback','subscribers','security'];
 const RENDERERS = {
   overview: rOverview, orders: rOrders, reports: rReports, menu: rMenu, categories: rCats,
   reservations: rRes, messages: rMsgs, coupons: rCoupons, owners: rOwners, admins: rAdmins,
-  activity: rActivity, feedback: rFeedback, security: rSecurity
+  activity: rActivity, feedback: rFeedback, subscribers: rSubscribers, security: rSecurity
 };
 document.querySelectorAll('.nav').forEach(b => b.onclick = () => go(b.dataset.view));
 function go(v) {
@@ -1403,6 +1406,41 @@ function rFeedback() {
         <p class="note" style="margin-bottom:8px">${esc(f.email || 'No email')} · ${esc(f.phone || 'No phone')} · ${esc(fullWhen(f.created_at))}</p>
         <p style="line-height:1.6">${esc(f.comment)}</p>
       </div>`).join('')}</div>` : '<div class="empty">No feedback yet.</div>'}`;
+}
+
+/* ---------- newsletter subscribers (all admins, read-only) ---------- */
+function rSubscribers() {
+  const rows = Array.isArray(S.subscribers) ? S.subscribers : [];
+  $('#v-subscribers').innerHTML = `
+    <div class="top"><h2>Newsletter Subscribers</h2><span class="pill">${rows.length} emails</span></div>
+    <p class="note">Read-only list from the public newsletter form. Visitors can add an email, but cannot view, edit or delete this list.</p>
+    <div class="tools">
+      <button class="btn sm" id="copySubscribers" ${rows.length ? '' : 'disabled'}>Copy all emails</button>
+      <button class="btn sm" id="downloadSubscribers" ${rows.length ? '' : 'disabled'}>Download CSV</button>
+    </div>
+    ${rows.length ? `<div class="tablewrap"><table><thead><tr><th>Email</th><th>Subscribed at</th></tr></thead><tbody>${rows.map(r => `
+      <tr><td>${esc(r.email)}</td><td title="${esc(fullWhen(r.created_at))}">${esc(when(r.created_at))}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">No newsletter subscribers yet.</div>'}`;
+
+  $('#copySubscribers').onclick = async () => {
+    const text = rows.map(r => String(r.email || '')).filter(Boolean).join('\n');
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(text);
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta); ta.select();
+        const ok = document.execCommand('copy'); ta.remove();
+        if (!ok) throw new Error('Copy failed');
+      }
+      toast('Copied ' + rows.length + ' email addresses.');
+    } catch (e) {
+      toast('Could not copy emails. Try Download CSV instead.', true);
+    }
+  };
+  $('#downloadSubscribers').onclick = () => {
+    downloadCsv([['Email', 'Subscribed at'], ...rows.map(r => [r.email, fullWhen(r.created_at)])], 'newsletter-subscribers.csv');
+  };
 }
 
 /* ---------- account security ---------- */
