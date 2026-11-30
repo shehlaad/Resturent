@@ -200,7 +200,7 @@ td select{padding:6px 10px;border-radius:999px;width:auto}
     <button class="nav" data-view="reservations">Reservations <span class="badge hidden" id="bRes">0</span></button>
     <button class="nav" data-view="messages">Messages <span class="badge hidden" id="bMsg">0</span></button>
     <button class="nav" data-view="coupons">Coupons</button>
-    <button class="nav" data-view="owners">Owners</button>
+    <button class="nav hidden" data-view="owners">Owners</button>
     <button class="nav hidden" data-view="admins" data-owner-only>Manage Admins</button>
     <button class="nav" data-view="activity">Activity</button>
     <button class="nav" data-view="feedback">Feedback</button>
@@ -1326,21 +1326,56 @@ function ownerModal(id) {
 /* ---------- admin accounts (owner only) ---------- */
 function rAdmins() {
   if (!isOwner) { go('overview'); return; }
-  const rows = Array.isArray(S.admins) ? S.admins : [];
+  const norm = v => String(v || '').trim().toLowerCase();
+  const self = currentUser || null;
+  const selfId = self && self.id;
+  const selfEmail = norm(self && self.email);
+
+  const rows = Array.isArray(S.admins) ? S.admins.slice() : [];
+  let ownerFound = false;
+  for (const a of rows) {
+    if (!a) continue;
+    if ((selfId && a.user_id === selfId) || (selfEmail && norm(a.email) === selfEmail)) ownerFound = true;
+  }
+  if (self && !ownerFound) {
+    const p = (S.profiles || []).find(x => x.id === self.id) || {};
+    rows.unshift({
+      user_id: self.id,
+      email: self.email,
+      full_name: p.full_name || '',
+      kind: 'owner',
+      created_at: self.created_at || p.created_at
+    });
+  }
+  rows.sort((a, b) => (a.kind === 'owner' ? -1 : b.kind === 'owner' ? 1 : 0));
+
   $('#v-admins').innerHTML = `
     <div class="top"><h2>Manage Admins</h2><span class="pill">${rows.length} / 3</span></div>
-    <p class="note">One owner and up to two partners. Passwords and invitation links are never shown here; the partner sets their own password from the emailed link.</p>
-    <div class="box" style="margin-bottom:18px">
-      <h3>Invite a partner</h3>
-      <form id="inviteAdminForm" class="tools" style="margin:0">
-        <input id="inviteAdminEmail" type="email" placeholder="partner@example.com" required style="min-width:260px">
-        <button class="btn gold" type="submit">Send invitation</button>
-      </form>
-      <p class="note" id="inviteAdminMsg" style="margin:12px 0 0"></p>
+    <p class="note">One owner and up to two partners. The signed-in owner is always shown here; partner passwords and invitation links are never shown.</p>
+    <div class="grid-eq">
+      <div class="box">
+        <h3>Invite a partner</h3>
+        <form id="inviteAdminForm" class="tools" style="margin:0">
+          <input id="inviteAdminEmail" type="email" placeholder="partner@example.com" required style="min-width:220px">
+          <button class="btn gold" type="submit">Send invitation</button>
+        </form>
+        <p class="note" id="inviteAdminMsg" style="margin:12px 0 0"></p>
+      </div>
+      <div class="box">
+        <h3>Add partner</h3>
+        <form id="addPartnerForm" class="tools" style="margin:0">
+          <input id="addPartnerName" type="text" placeholder="Partner name" autocomplete="name" required style="min-width:150px">
+          <input id="addPartnerEmail" type="email" placeholder="partner@example.com" required style="min-width:220px">
+          <input id="addPartnerPassword" type="password" placeholder="Temporary password" autocomplete="new-password" minlength="8" required style="min-width:200px">
+          <button class="btn gold" type="submit">Add partner</button>
+        </form>
+        <p class="note" id="addPartnerMsg" style="margin:12px 0 0">Creates the account now. Share the temporary password securely; it is not shown again.</p>
+      </div>
     </div>
     ${rows.length ? `<div class="tablewrap"><table><thead><tr><th>Account</th><th>Role</th><th>Added</th></tr></thead><tbody>${rows.map(a => `
-      <tr><td>${esc(a.email || a.user_id)}</td><td><span class="pill">${esc(label(a.kind))}</span></td>
+      <tr><td>${esc(a.email || a.user_id)}${a.full_name ? `<br><small style="color:var(--muted)">${esc(a.full_name)}</small>` : ''}</td><td><span class="pill">${esc(label(a.kind))}</span></td>
       <td title="${esc(fullWhen(a.created_at))}">${agoLabel(a.created_at)}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">No admin accounts found.</div>'}`;
+
   $('#inviteAdminForm').onsubmit = async e => {
     e.preventDefault();
     const msg = $('#inviteAdminMsg');
@@ -1350,8 +1385,36 @@ function rAdmins() {
       msg.textContent = data.message || 'Invitation sent.';
       $('#inviteAdminEmail').value = '';
       await loadAll();
+      render();
     } catch (err) {
       msg.textContent = (err && err.message) || 'Could not send the invitation.';
+    }
+  };
+
+  $('#addPartnerForm').onsubmit = async e => {
+    e.preventDefault();
+    const form = e.currentTarget;
+    const msg = $('#addPartnerMsg');
+    const name = $('#addPartnerName').value.trim();
+    const email = $('#addPartnerEmail').value.trim();
+    const password = $('#addPartnerPassword').value;
+    if (name.length < 2 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || password.length < 8) {
+      msg.textContent = 'Enter a name, a valid email, and a temporary password of at least 8 characters.';
+      return;
+    }
+    const button = form.querySelector('button[type="submit"]');
+    if (button) button.disabled = true;
+    msg.textContent = 'Creating…';
+    try {
+      const data = await callFunction('admin-actions', { action: 'add_partner', fullName: name, email, password });
+      msg.textContent = data.message || 'Partner account created.';
+      form.reset();
+      await loadAll();
+      render();
+    } catch (err) {
+      msg.textContent = (err && err.message) || 'Could not add the partner.';
+    } finally {
+      if (button) button.disabled = false;
     }
   };
 }

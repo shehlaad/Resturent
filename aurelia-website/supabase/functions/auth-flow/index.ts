@@ -68,8 +68,12 @@ async function logActivity(admin: any, action: string, options: {
   });
 }
 async function userIsAdmin(admin: any, userId: string): Promise<boolean> {
-  const { data, error } = await admin.from("profiles").select("role").eq("id", userId).maybeSingle();
-  return !error && data?.role === "admin";
+  const { data, error } = await admin
+    .from("profiles")
+    .select("role,is_active")
+    .eq("id", userId)
+    .maybeSingle();
+  return !error && data?.role === "admin" && data?.is_active !== false;
 }
 
 function resetEmail(token: string): string {
@@ -111,12 +115,24 @@ export default {
         const email = normalizeEmail(body.email);
         const password = body.password;
         if (!email || typeof password !== "string") {
-          return Response.json({ error: "Enter your email and password." }, 400);
+          return Response.json({ error: "Enter your email and password." }, { status: 400 });
         }
 
         const { data, error } = await ctx.supabase.auth.signInWithPassword({ email, password });
-        if (error) return Response.json({ error: error.message }, 401);
-        if (!data.session || !data.user) return Response.json({ error: "Sign in failed." }, 401);
+        if (error) return Response.json({ error: error.message }, { status: 401 });
+        if (!data.session || !data.user) return Response.json({ error: "Sign in failed." }, { status: 401 });
+
+        // A disabled partner is never allowed back into the portal. The ban
+        // normally blocks this earlier; this is the in-app second gate.
+        const { data: loginProfile } = await admin
+          .from("profiles")
+          .select("role,is_active")
+          .eq("id", data.user.id)
+          .maybeSingle();
+        if (loginProfile?.role === "admin" && loginProfile?.is_active === false) {
+          await admin.rpc("revoke_partner_sessions", { p_user_id: data.user.id });
+          return Response.json({ error: "This account is disabled. Contact the owner." }, { status: 403 });
+        }
 
         if (await userIsAdmin(admin, data.user.id)) {
           try {
@@ -180,10 +196,10 @@ export default {
       if (action === "reset") {
         const token = String(body.token || "");
         if (!token || !validPassword(body.password)) {
-          return Response.json({ error: "Choose a password of at least 8 characters." }, 400);
+          return Response.json({ error: "Choose a password of at least 8 characters." }, { status: 400 });
         }
         if (!(await allowRequest(admin, "reset:ip", clientIp(req), 20, 3600))) {
-          return Response.json({ error: "Too many attempts. Please try again later." }, 429);
+          return Response.json({ error: "Too many attempts. Please try again later." }, { status: 429 });
         }
 
         const tokenHash = await sha256(token);
@@ -194,13 +210,13 @@ export default {
           .maybeSingle();
 
         if (error || !row || row.used_at || Date.parse(row.expires_at) <= Date.now()) {
-          return Response.json({ error: "This reset link is invalid or has expired." }, 400);
+          return Response.json({ error: "This reset link is invalid or has expired." }, { status: 400 });
         }
 
         const { error: updateError } = await admin.auth.admin.updateUserById(row.user_id, {
           password: body.password,
         });
-        if (updateError) return Response.json({ error: "Could not update the password. Please try again." }, 500);
+        if (updateError) return Response.json({ error: "Could not update the password. Please try again." }, { status: 500 });
 
         await admin.from("password_resets").update({ used_at: new Date().toISOString() }).eq("id", row.id);
         try {
@@ -223,10 +239,10 @@ export default {
         const token = String(body.token || "");
         const fullName = String(body.fullName || "").trim();
         if (!token || fullName.length < 2 || fullName.length > 80 || !validPassword(body.password)) {
-          return Response.json({ error: "Enter your name and a password of at least 8 characters." }, 400);
+          return Response.json({ error: "Enter your name and a password of at least 8 characters." }, { status: 400 });
         }
         if (!(await allowRequest(admin, "invite:ip", clientIp(req), 20, 3600))) {
-          return Response.json({ error: "Too many attempts. Please try again later." }, 429);
+          return Response.json({ error: "Too many attempts. Please try again later." }, { status: 429 });
         }
 
         const tokenHash = await sha256(token);
@@ -237,7 +253,7 @@ export default {
           .maybeSingle();
 
         if (error || !invite || invite.used_at || Date.parse(invite.expires_at) <= Date.now()) {
-          return Response.json({ error: "This invitation is invalid or has expired." }, 400);
+          return Response.json({ error: "This invitation is invalid or has expired." }, { status: 400 });
         }
 
         const email = normalizeEmail(invite.email);
@@ -252,7 +268,7 @@ export default {
             .eq("user_id", userId)
             .maybeSingle();
           if (roleRow?.kind === "owner") {
-            return Response.json({ error: "That email is the owner account and cannot be changed here." }, 403);
+            return Response.json({ error: "That email is the owner account and cannot be changed here." }, { status: 403 });
           }
           const { data: profileRow } = await admin
             .from("profiles")
@@ -260,7 +276,7 @@ export default {
             .eq("id", userId)
             .maybeSingle();
           if (profileRow?.role === "admin" && roleRow?.kind !== "partner") {
-            return Response.json({ error: "That email already has admin access." }, 403);
+            return Response.json({ error: "That email already has admin access." }, { status: 403 });
           }
         }
 
@@ -272,26 +288,29 @@ export default {
             user_metadata: { full_name: fullName },
           });
           if (createError || !created.user) {
-            return Response.json({ error: "Could not create the admin account. Please request a new invitation." }, 500);
+            return Response.json({ error: "Could not create the admin account. Please request a new invitation." }, { status: 500 });
           }
           userId = created.user.id;
         } else {
           const { error: pwError } = await admin.auth.admin.updateUserById(userId, {
             password: body.password,
+            ban_duration: "none",
           });
-          if (pwError) return Response.json({ error: "Could not set your password. Please try again." }, 500);
+          if (pwError) return Response.json({ error: "Could not set your password. Please request a new invitation." }, { status: 500 });
         }
 
+        // Only a non-owner partner reaches this update. A re-invited partner
+        // must be active even if an older account was disabled or removed.
         const { error: profileError } = await admin
           .from("profiles")
-          .update({ role: "admin", full_name: fullName })
+          .update({ role: "admin", full_name: fullName, is_active: true })
           .eq("id", userId);
-        if (profileError) return Response.json({ error: "Could not finish the admin account. Please request a new invitation." }, 500);
+        if (profileError) return Response.json({ error: "Could not finish the admin account. Please request a new invitation." }, { status: 500 });
 
         const { error: roleError } = await admin
           .from("admin_roles")
           .upsert({ user_id: userId, kind: "partner" }, { onConflict: "user_id", ignoreDuplicates: true });
-        if (roleError) return Response.json({ error: "Could not assign the admin role. Please request a new invitation." }, 500);
+        if (roleError) return Response.json({ error: "Could not assign the admin role. Please request a new invitation." }, { status: 500 });
 
         await admin.from("admin_invites").update({ used_at: new Date().toISOString() }).eq("id", invite.id);
         try {
@@ -306,13 +325,13 @@ export default {
         return Response.json({ ok: true, message: "Your admin password is set. Please sign in." });
       }
 
-      return Response.json({ error: "Unknown auth action." }, 400);
+      return Response.json({ error: "Unknown auth action." }, { status: 400 });
     } catch (error) {
       const message = error instanceof Error ? error.message : "Request failed";
       if (/SITE_BASE_URL|Email is not configured/i.test(message)) {
-        return Response.json({ error: "Email is not configured yet." }, 503);
+        return Response.json({ error: "Email is not configured yet." }, { status: 503 });
       }
-      return Response.json({ error: message }, 500);
+      return Response.json({ error: message }, { status: 500 });
     }
   }),
 };

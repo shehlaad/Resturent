@@ -342,45 +342,15 @@
     </div>
   </section>
 
-  <!-- ============ TESTIMONIALS ============ -->
-  <section class="section section-alt" aria-labelledby="testimonial-title">
+  <!-- ============ GUEST FEEDBACK ============ -->
+  <section class="section section-alt" id="guest-feedback" aria-labelledby="guest-feedback-title" hidden>
     <div class="container">
       <div class="section-head text-center reveal" style="align-items:center">
         <span class="eyebrow">Kind words</span>
-        <h2 id="testimonial-title">From our guests</h2>
+        <h2 id="guest-feedback-title">What our guests say</h2>
       </div>
 
-      <div class="slider" data-slider="6500" aria-roledescription="carousel" aria-label="Guest testimonials">
-        <div class="sr-status" data-slider-status aria-live="polite">Slide 1 of 3</div>
-        <div class="slider-viewport">
-          <div class="slider-track">
-
-            <div class="slide testimonial-slide">
-              <p class="stars" aria-label="5 out of 5 stars">★★★★★</p>
-              <blockquote>“The tandoori chicken arrived still sizzling. We have ordered it four times since. AURELIA has become our Friday ritual.”</blockquote>
-              <div class="testimonial-author"><img class="avatar" src="assets/images/guest-ananya.webp" width="1200" height="1800" alt="Portrait of Ananya R." loading="lazy"><span><strong>Ananya R.</strong> · Regular guest</span></div>
-            </div>
-
-            <div class="slide testimonial-slide">
-              <p class="stars" aria-label="5 out of 5 stars">★★★★★</p>
-              <blockquote>“A rare place that cares as much about the vegetables as the mains. The garden salad is genuinely the best thing on the table.”</blockquote>
-              <div class="testimonial-author"><img class="avatar" src="assets/images/guest-vikram.webp" width="1200" height="1800" alt="Portrait of Vikram S." loading="lazy"><span><strong>Vikram S.</strong> · Sunday regular</span></div>
-            </div>
-
-            <div class="slide testimonial-slide">
-              <p class="stars" aria-label="5 out of 5 stars">★★★★★</p>
-              <blockquote>“We hosted my mother's birthday here. The team remembered her name, the lighting was perfect and nothing felt rushed. That is hospitality.”</blockquote>
-              <div class="testimonial-author"><img class="avatar" src="assets/images/guest-nisha.webp" width="1200" height="800" alt="Portrait of Nisha M." loading="lazy"><span><strong>Nisha M.</strong> · Celebration guest</span></div>
-            </div>
-
-          </div>
-        </div>
-        <div class="slider-controls">
-          <button class="slider-arrow" type="button" data-slider-prev aria-label="Previous testimonial">←</button>
-          <div class="slider-dots" data-slider-dots role="tablist" aria-label="Choose testimonial"></div>
-          <button class="slider-arrow" type="button" data-slider-next aria-label="Next testimonial">→</button>
-        </div>
-      </div>
+      <div id="guestFeedbackGrid" style="display:grid;gap:24px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));"></div>
     </div>
   </section>
 
@@ -735,6 +705,68 @@
         }, 12000);
       }
     });
+  })();
+
+  /* ---- index.html page-specific: public guest feedback ---- */
+  (function () {
+    "use strict";
+    var section = document.getElementById("guest-feedback");
+    var grid = document.getElementById("guestFeedbackGrid");
+    if (!section || !grid) return;
+
+    function esc(s) {
+      return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+        return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c];
+      });
+    }
+
+    function formatDate(value) {
+      var d = new Date(value);
+      if (isNaN(d.getTime())) return "";
+      return d.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
+    }
+
+    function stars(rating) {
+      var n = Math.max(0, Math.min(5, Number(rating) || 0));
+      var out = "";
+      for (var i = 1; i <= 5; i++) out += i <= n ? "★" : "☆";
+      return out;
+    }
+
+    async function load() {
+      var api = window.AureliaSupabase;
+      if (!api || typeof api.whenReady !== "function") return;
+      try {
+        var client = await api.whenReady();
+        var result = await client
+          .from("public_customer_feedback")
+          .select("id,name,rating,comment,created_at")
+          .order("created_at", { ascending: false })
+          .limit(10);
+        if (result.error || !Array.isArray(result.data) || !result.data.length) return;
+
+        grid.innerHTML = result.data.map(function (f) {
+          var rating = Math.max(0, Math.min(5, Number(f.rating) || 0));
+          var name = esc(f.name);
+          var comment = esc(f.comment);
+          var date = esc(formatDate(f.created_at));
+          var starText = stars(rating);
+          return '' +
+            '<article class="slide testimonial-slide" style="height:auto">' +
+              '<p class="stars" aria-label="' + rating + ' out of 5 stars">' + starText + '</p>' +
+              '<blockquote>“' + comment + '”</blockquote>' +
+              '<div class="testimonial-author"><span><strong>' + name + '</strong>' + (date ? ' · ' + date : '') + '</span></div>' +
+            '</article>';
+        }).join("");
+
+        section.hidden = false;
+      } catch (e) {
+        /* No visible feedback section on failure. */
+      }
+    }
+
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", load);
+    else load();
   })();
 
   /* ---- index.html page-specific script: customer feedback form ---- */

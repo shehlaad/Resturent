@@ -65,6 +65,7 @@ td select{padding:6px 10px;border-radius:999px;width:auto}
 .photo-preview{display:block;width:100%;max-height:180px;object-fit:cover;border-radius:12px;margin-top:8px;background:var(--panel2)}
 .photo-banner{margin:10px 0;padding:10px 12px;border:1px solid var(--gold);border-radius:12px;color:var(--gold);font-size:13px}
 .pill{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;background:var(--panel2);border:1px solid var(--line)}
+.pill.disabled{background:rgba(229,115,115,.12);border-color:var(--red);color:#e57373}
 .rank{display:flex;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
 .rank:last-child{border-bottom:none}
 .rank-n{width:28px;height:28px;flex:0 0 28px;display:grid;place-items:center;border-radius:50%;background:rgba(201,162,77,.14);color:var(--gold);font-weight:700;font-size:13px}
@@ -200,7 +201,7 @@ td select{padding:6px 10px;border-radius:999px;width:auto}
     <button class="nav" data-view="reservations">Reservations <span class="badge hidden" id="bRes">0</span></button>
     <button class="nav" data-view="messages">Messages <span class="badge hidden" id="bMsg">0</span></button>
     <button class="nav" data-view="coupons">Coupons</button>
-    <button class="nav" data-view="owners">Owners</button>
+    <button class="nav hidden" data-view="owners">Owners</button>
     <button class="nav hidden" data-view="admins" data-owner-only>Manage Admins</button>
     <button class="nav" data-view="activity">Activity</button>
     <button class="nav" data-view="feedback">Feedback</button>
@@ -245,7 +246,7 @@ const RES_STATUSES = ['pending','confirmed','cancelled','completed'];
 const RES_ACTIONS = [['confirmed','Confirm'],['completed','Complete'],['cancelled','Cancel']];
 const IDLE_MS = 30 * 60 * 1000;
 
-let sb = null, view = 'overview', charts = {}, currentUser = null, isOwner = false;
+let sb = null, view = 'overview', charts = {}, currentUser = null, currentRole = null, isOwner = false;
 let idleTimer = null, idleWatching = false, authUnsub = null, denyMode = false, liveChannel = null;
 const S = {
   orders: [], items: [], cats: [], res: [], msgs: [], coupons: [],
@@ -566,6 +567,7 @@ function showGate(which) {
 }
 function deny(message) {
   denyMode = true;
+  currentUser = null; currentRole = null; isOwner = false;
   if (authUnsub) { try { authUnsub(); } catch (e) {} authUnsub = null; }
   if (sb && liveChannel) { try { sb.removeChannel(liveChannel); } catch (e) {} liveChannel = null; }
   clearTimeout(idleTimer);
@@ -586,6 +588,7 @@ function watchIdle() {
 }
 function expire() {
   denyMode = true;
+  currentUser = null; currentRole = null; isOwner = false;
   clearTimeout(idleTimer);
   if (sb && liveChannel) { try { sb.removeChannel(liveChannel); } catch (e) {} liveChannel = null; }
   if (sb) sb.auth.signOut().catch(() => {});
@@ -719,7 +722,7 @@ $('#logout').onclick = async () => {
 async function enter(user) {
   /* No admin UI, no section markup and no table data exist in the DOM before
      this role check passes: the app wrapper starts hidden. */
-  const { data: p, error } = await sb.from('profiles').select('role,full_name').eq('id', user.id).maybeSingle();
+  const { data: p, error } = await sb.from('profiles').select('role,full_name,is_active').eq('id', user.id).maybeSingle();
   if (error) {
     deny('Could not verify your access right now. Please try again later.');
     return;
@@ -728,7 +731,12 @@ async function enter(user) {
     deny('Only the three owner accounts can use this portal.');
     return;
   }
+  if (p.is_active === false) {
+    deny('This account is disabled. Contact the owner.');
+    return;
+  }
   currentUser = user;
+  currentRole = p.role || null;
   denyMode = false;
   isOwner = false;
   try {
@@ -796,6 +804,18 @@ function subscribe() {
   liveChannel.on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'reservations' }, p => {
     toast('New reservation from ' + (p.new.name || 'a guest')); beep(); refreshReservations();
   });
+  // If the owner disables or removes this partner while the tab is open, leave
+  // the portal immediately instead of waiting for the next page refresh.
+  if (currentUser && currentUser.id) {
+    liveChannel.on('postgres_changes', {
+      event: 'UPDATE', schema: 'public', table: 'profiles', filter: `id=eq.${currentUser.id}`
+    }, p => {
+      const n = p.new || {};
+      if (n.is_active === false || (n.role && n.role !== 'admin')) {
+        deny('This account is disabled. Contact the owner.');
+      }
+    });
+  }
   liveChannel.subscribe();
 }
 function badges() {
@@ -1344,10 +1364,17 @@ function rAdmins() {
       email: self.email,
       full_name: p.full_name || '',
       kind: 'owner',
+      is_active: true,
       created_at: self.created_at || p.created_at
     });
   }
   rows.sort((a, b) => (a.kind === 'owner' ? -1 : b.kind === 'owner' ? 1 : 0));
+
+  const say = (el, text, isError) => {
+    if (!el) return;
+    el.textContent = text;
+    el.style.color = isError ? '#e57373' : 'var(--gold-text)';
+  };
 
   $('#v-admins').innerHTML = `
     <div class="top"><h2>Manage Admins</h2><span class="pill">${rows.length} / 3</span></div>
@@ -1360,6 +1387,7 @@ function rAdmins() {
           <button class="btn gold" type="submit">Send invitation</button>
         </form>
         <p class="note" id="inviteAdminMsg" style="margin:12px 0 0"></p>
+        <p class="note" style="margin:6px 0 0">Sends a one-time link by email. This needs the site's email provider configured; if it is not configured the form shows an error and nothing is sent.</p>
       </div>
       <div class="box">
         <h3>Add partner</h3>
@@ -1369,25 +1397,42 @@ function rAdmins() {
           <input id="addPartnerPassword" type="password" placeholder="Temporary password" autocomplete="new-password" minlength="8" required style="min-width:200px">
           <button class="btn gold" type="submit">Add partner</button>
         </form>
-        <p class="note" id="addPartnerMsg" style="margin:12px 0 0">Creates the account now. Share the temporary password securely; it is not shown again.</p>
+        <p class="note" id="addPartnerMsg" style="margin:12px 0 0">Creates the account now, or promotes an existing customer account to partner and sets this password. No email is needed. Share the temporary password securely; it is not shown again.</p>
       </div>
     </div>
-    ${rows.length ? `<div class="tablewrap"><table><thead><tr><th>Account</th><th>Role</th><th>Added</th></tr></thead><tbody>${rows.map(a => `
-      <tr><td>${esc(a.email || a.user_id)}${a.full_name ? `<br><small style="color:var(--muted)">${esc(a.full_name)}</small>` : ''}</td><td><span class="pill">${esc(label(a.kind))}</span></td>
-      <td title="${esc(fullWhen(a.created_at))}">${agoLabel(a.created_at)}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">No admin accounts found.</div>'}`;
+    ${rows.length ? `<div class="tablewrap"><table><thead><tr><th>Account</th><th>Role</th><th>Added</th><th>Actions</th></tr></thead><tbody>${rows.map(a => {
+      const disabled = a.is_active === false;
+      const ownerRow = a.kind === 'owner' || (selfId && a.user_id === selfId) || (selfEmail && norm(a.email) === selfEmail);
+      const controls = ownerRow
+        ? '<span class="pill">Protected owner</span>'
+        : `<div class="tools" style="gap:6px"><button class="btn sm" data-act="partner-toggle" data-partner-action="${disabled ? 'enable_partner' : 'disable_partner'}" data-id="${esc(a.user_id)}" data-email="${esc(a.email || '')}">${disabled ? 'Enable' : 'Disable'}</button><button class="btn sm" data-act="partner-remove" data-id="${esc(a.user_id)}" data-email="${esc(a.email || '')}">Remove</button></div>`;
+      return `<tr><td>${esc(a.email || a.user_id)}${a.full_name ? `<br><small style="color:var(--muted)">${esc(a.full_name)}</small>` : ''}</td><td><span class="pill">${esc(label(a.kind))}</span>${disabled ? ' <span class="pill disabled">Disabled</span>' : ''}</td>
+      <td title="${esc(fullWhen(a.created_at))}">${agoLabel(a.created_at)}</td><td>${controls}</td></tr>`;
+    }).join('')}</tbody></table></div>` : '<div class="empty">No admin accounts found.</div>'}`;
 
   $('#inviteAdminForm').onsubmit = async e => {
     e.preventDefault();
+    const form = e.currentTarget;
     const msg = $('#inviteAdminMsg');
-    msg.textContent = 'Sending…';
+    const email = $('#inviteAdminEmail').value.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      say(msg, 'Enter a valid email address.', true);
+      return;
+    }
+    const button = form.querySelector('button[type="submit"]');
+    if (button) button.disabled = true;
+    say(msg, 'Sending…', false);
     try {
-      const data = await callFunction('admin-actions', { action: 'invite', email: $('#inviteAdminEmail').value.trim() });
-      msg.textContent = data.message || 'Invitation sent.';
+      const data = await callFunction('admin-actions', { action: 'invite', email });
+      if (!data || data.ok !== true) throw new Error((data && data.error) || 'The invitation was not sent.');
+      say(msg, data.message || 'Invitation sent.', false);
       $('#inviteAdminEmail').value = '';
       await loadAll();
       render();
     } catch (err) {
-      msg.textContent = (err && err.message) || 'Could not send the invitation.';
+      say(msg, (err && err.message) || 'Could not send the invitation.', true);
+    } finally {
+      if (button) button.disabled = false;
     }
   };
 
@@ -1399,20 +1444,21 @@ function rAdmins() {
     const email = $('#addPartnerEmail').value.trim();
     const password = $('#addPartnerPassword').value;
     if (name.length < 2 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || password.length < 8) {
-      msg.textContent = 'Enter a name, a valid email, and a temporary password of at least 8 characters.';
+      say(msg, 'Enter a name, a valid email, and a temporary password of at least 8 characters.', true);
       return;
     }
     const button = form.querySelector('button[type="submit"]');
     if (button) button.disabled = true;
-    msg.textContent = 'Creating…';
+    say(msg, 'Creating…', false);
     try {
       const data = await callFunction('admin-actions', { action: 'add_partner', fullName: name, email, password });
-      msg.textContent = data.message || 'Partner account created.';
+      if (!data || data.ok !== true) throw new Error((data && data.error) || 'The partner account was not created.');
+      say(msg, data.message || 'Partner account saved.', false);
       form.reset();
       await loadAll();
       render();
     } catch (err) {
-      msg.textContent = (err && err.message) || 'Could not add the partner.';
+      say(msg, (err && err.message) || 'Could not add the partner.', true);
     } finally {
       if (button) button.disabled = false;
     }
@@ -1457,18 +1503,73 @@ function rActivity() {
 }
 
 /* ---------- customer feedback ---------- */
+async function refreshFeedbackData() {
+  const [fb, aa] = await Promise.all([
+    sb.from('customer_feedback').select('*').order('created_at', { ascending: false }).limit(500),
+    sb.from('admin_activity_log').select('*').order('created_at', { ascending: false }).limit(500)
+  ]);
+  if (fb.error) toast(fb.error.message, true);
+  if (aa.error) toast(aa.error.message, true);
+  S.feedback = fb.data || [];
+  S.activity = aa.data || [];
+  badges();
+}
+
 function rFeedback() {
   const all = Array.isArray(S.feedback) ? S.feedback : [];
   const avg = all.length ? (all.reduce((sum, f) => sum + (Number(f.rating) || 0), 0) / all.length) : 0;
+  const note = isOwner
+    ? 'Newest first. Hide removes feedback from the public website but keeps it here. Delete permanently cannot be undone.'
+    : 'Newest first. Submitted from the public feedback form.';
   $('#v-feedback').innerHTML = `
     <div class="top"><h2>Customer Feedback</h2><span class="pill">${all.length} responses · ${avg ? avg.toFixed(2) : '0.00'} avg ★</span></div>
-    <p class="note">Newest first, read-only. Submitted from the public feedback form.</p>
-    ${all.length ? `<div class="grid2">${all.map(f => `
-      <div class="box">
-        <div class="top" style="margin-bottom:8px"><b>${esc(f.name)}</b><span class="stars">${'★'.repeat(Number(f.rating) || 0)}${'☆'.repeat(5 - (Number(f.rating) || 0))}</span></div>
+    <p class="note">${esc(note)}</p>
+    ${all.length ? `<div class="grid2">${all.map(f => {
+      const hidden = f.visible === false;
+      const rating = Math.max(0, Math.min(5, Number(f.rating) || 0));
+      const hideLabel = hidden ? 'Show' : 'Hide';
+      const hideAction = hidden ? 'feedback_show' : 'feedback_hide';
+      return `
+      <div class="box" data-feedback-id="${esc(f.id)}">
+        <div class="top" style="margin-bottom:8px;gap:8px;flex-wrap:wrap">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+            <b>${esc(f.name)}</b>
+            ${hidden ? '<span class="pill" style="font-size:.72rem;padding:2px 8px">Hidden</span>' : ''}
+          </div>
+          <span class="stars">${'★'.repeat(rating)}${'☆'.repeat(5 - rating)}</span>
+        </div>
         <p class="note" style="margin-bottom:8px">${esc(f.email || 'No email')} · ${esc(f.phone || 'No phone')} · ${esc(fullWhen(f.created_at))}</p>
         <p style="line-height:1.6">${esc(f.comment)}</p>
-      </div>`).join('')}</div>` : '<div class="empty">No feedback yet.</div>'}`;
+        ${isOwner ? `
+        <div class="tools" style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn sm" type="button" data-fb-action="${hideAction}" data-fb-id="${esc(f.id)}">${hideLabel}</button>
+          <button class="btn sm danger" type="button" data-fb-action="feedback_delete" data-fb-id="${esc(f.id)}">Delete permanently</button>
+        </div>` : ''}
+      </div>`;
+    }).join('')}</div>` : '<div class="empty">No feedback yet.</div>'}`;
+
+  if (isOwner) {
+    $('#v-feedback').querySelectorAll('[data-fb-action]').forEach(btn => {
+      btn.onclick = async () => {
+        const action = btn.getAttribute('data-fb-action');
+        const id = btn.getAttribute('data-fb-id');
+        if (!id) return;
+        if (action === 'feedback_delete') {
+          if (!confirm('Delete this feedback permanently? This cannot be undone.')) return;
+        }
+        btn.disabled = true;
+        try {
+          await callFunction('admin-actions', { action, id });
+          await refreshFeedbackData();
+          render();
+          toast(action === 'feedback_delete' ? 'Feedback deleted permanently.' : action === 'feedback_hide' ? 'Feedback hidden from the public website.' : 'Feedback visible on the public website.');
+        } catch (e) {
+          toast(e.message || 'Could not update feedback.', true);
+          btn.disabled = false;
+        }
+      };
+    });
+  }
 }
 
 /* ---------- newsletter subscribers (all admins, read-only) ---------- */
@@ -1543,6 +1644,36 @@ function rSecurity() {
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-act]'); if (!b) return;
   const act = b.dataset.act, id = b.dataset.id;
+  if ((act === 'partner-toggle' || act === 'partner-remove') && (!isOwner || !currentUser)) return;
+  if (act === 'partner-toggle') {
+    const partnerAction = b.dataset.partnerAction;
+    if (partnerAction !== 'enable_partner' && partnerAction !== 'disable_partner') return;
+    const email = b.dataset.email || 'this partner';
+    b.disabled = true;
+    try {
+      const data = await callFunction('admin-actions', { action: partnerAction, userId: id });
+      toast(data.message || (partnerAction === 'enable_partner' ? 'Partner enabled.' : 'Partner disabled.'));
+      await loadAll(); render();
+    } catch (err) {
+      toast((err && err.message) || 'Could not update this partner.', true);
+      b.disabled = false;
+    }
+    return;
+  }
+  if (act === 'partner-remove') {
+    const email = b.dataset.email || 'this partner';
+    if (!confirm(`Remove ${email} as a partner? Their login access will be revoked and this cannot be undone. Past orders and activity will be kept.`)) return;
+    b.disabled = true;
+    try {
+      const data = await callFunction('admin-actions', { action: 'remove_partner', userId: id });
+      toast(data.message || 'Partner removed.');
+      await loadAll(); render();
+    } catch (err) {
+      toast((err && err.message) || 'Could not remove this partner.', true);
+      b.disabled = false;
+    }
+    return;
+  }
   if (act === 'close') closeModal();
   else if (act === 'act-apply') {
     S.actFilter = {

@@ -39,7 +39,7 @@ export default {
     const honeypot = String(body.website || "").trim();
     const elapsedSeconds = Number(body.elapsedSeconds || 0);
     if (honeypot || !Number.isFinite(elapsedSeconds) || elapsedSeconds < 2) {
-      return Response.json({ ok: true });
+      return Response.json({ ok: true }, { status: 200 });
     }
 
     const name = String(body.name || "").trim();
@@ -55,14 +55,14 @@ export default {
       !Number.isInteger(rating) || rating < 1 || rating > 5 ||
       comment.length < 10 || comment.length > 2000
     ) {
-      return Response.json({ error: "Please check the form and try again." }, 400);
+      return Response.json({ error: "Please check the form and try again." }, { status: 400 });
     }
 
     const ip = clientIp(req);
     const admin = ctx.supabaseAdmin;
     const allowed = await allowRequest(admin, "feedback:ip", ip, 5, 1800)
       && (!email || await allowRequest(admin, "feedback:email", sha256(email), 3, 3600));
-    if (!allowed) return Response.json({ ok: true });
+    if (!allowed) return Response.json({ ok: true }, { status: 200 });
 
     const { error } = await ctx.supabaseAdmin.from("customer_feedback").insert({
       name,
@@ -71,8 +71,8 @@ export default {
       rating,
       comment,
     });
-    if (error) return Response.json({ error: "Could not save your feedback. Please try again." }, 500);
+    if (error) return Response.json({ error: "Could not save your feedback. Please try again." }, { status: 500 });
 
-    return Response.json({ ok: true });
+    return Response.json({ ok: true }, { status: 200 });
   }),
 };
