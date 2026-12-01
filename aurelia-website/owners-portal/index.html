@@ -1335,16 +1335,10 @@ function ownerModal(id) {
     e.preventDefault(); const f = new FormData(e.target);
     const phone = String(f.get('whatsapp_number')).trim();
     if (!/^923\d{9}$/.test(phone)) return toast('Use the format 923XXXXXXXXX', true);
-    // Legacy table: the form is kept, but a missing table must be silent.
-    const { error } = await sb.from('owner_contacts').update({
-      display_name: String(f.get('display_name')).trim(),
-      whatsapp_number: phone,
-      notify_whatsapp: f.has('notify_whatsapp')
-    }).eq('profile_id', id);
-    if (error) { closeModal(); return; }
-    closeModal(); toast('Owner updated');
-    const { data: refreshedOwners } = await sb.from('owner_contacts').select('*').order('created_at');
-    if (refreshedOwners) { S.owners = refreshedOwners; render(); }
+    // owner_contacts is not part of the live schema. The legacy form is kept
+    // for reference, but the request is skipped entirely so nothing 404s or
+    // produces a visible warning.
+    closeModal();
   };
 }
 
@@ -1742,11 +1736,12 @@ document.addEventListener('change', async e => {
   const el = e.target.closest('[data-act]'); if (!el) return;
   const act = el.dataset.act, id = el.dataset.id;
   const upd = async (table, patch, list) => {
-    let query = sb.from(table).update(patch);
-    query = table === 'owner_contacts' ? query.eq('profile_id', id) : query.eq('id', id);
-    const { error } = await query;
-    // owner_contacts is legacy; its toggle must not raise a visible warning.
+    // owner_contacts is not part of the live schema: skip the request before
+    // it is created so the legacy toggle can never 404 or warn.
     if (table === 'owner_contacts') { render(); return; }
+    let query = sb.from(table).update(patch);
+    query = query.eq('id', id);
+    const { error } = await query;
     if (error) { toast(error.message, true); render(); return; }
     const row = (S[list] || []).find(x => x.id === id || x.profile_id === id);
     if (row) Object.assign(row, patch);
