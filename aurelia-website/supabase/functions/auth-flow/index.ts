@@ -145,7 +145,7 @@ export default {
           } catch { /* logging must never block sign-in */ }
         }
 
-        return Response.json({ session: data.session, user: data.user });
+        return Response.json({ session: data.session, user: data.user }, { status: 200 });
       }
 
       // ------------------------------------------------------------------
@@ -154,12 +154,12 @@ export default {
       if (action === "forgot") {
         const email = normalizeEmail(body.email);
         const generic = { ok: true, message: "If that account exists, a reset link has been sent." };
-        if (!validEmail(email)) return Response.json(generic);
+        if (!validEmail(email)) return Response.json(generic, { status: 200 });
 
         const ip = clientIp(req);
         const ok = await allowRequest(admin, "forgot", sha256(email), 3, 3600)
           && await allowRequest(admin, "forgot:ip", ip, 10, 3600);
-        if (!ok) return Response.json(generic);
+        if (!ok) return Response.json(generic, { status: 200 });
 
         try {
           const { data: userId } = await admin.rpc("find_admin_user_by_email", { p_email: email });
@@ -187,7 +187,7 @@ export default {
           }
         } catch { /* generic response in every case */ }
 
-        return Response.json(generic);
+        return Response.json(generic, { status: 200 });
       }
 
       // ------------------------------------------------------------------
@@ -228,7 +228,7 @@ export default {
           });
         } catch { /* non-blocking */ }
 
-        return Response.json({ ok: true, message: "Password updated. Please sign in." });
+        return Response.json({ ok: true, message: "Password updated. Please sign in." }, { status: 200 });
       }
 
       // ------------------------------------------------------------------
@@ -322,7 +322,7 @@ export default {
           });
         } catch { /* non-blocking */ }
 
-        return Response.json({ ok: true, message: "Your admin password is set. Please sign in." });
+        return Response.json({ ok: true, message: "Your admin password is set. Please sign in." }, { status: 200 });
       }
 
       return Response.json({ error: "Unknown auth action." }, { status: 400 });

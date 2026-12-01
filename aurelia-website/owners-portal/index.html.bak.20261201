@@ -1,0 +1,1766 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AURELIA Owner Portal</title>
+<meta name="robots" content="noindex,nofollow,noarchive">
+<style>
+:root{--bg:#0B0B0C;--panel:#161618;--panel2:#1d1d20;--line:#2c2a22;--gold:#C9A24D;--ivory:#F6F1E7;--muted:#9a968c;--green:#25D366;--red:#e5534b;--wine:#7A1E2B}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--ivory);font-family:Inter,system-ui,Segoe UI,Arial,sans-serif;font-size:15px;min-height:100vh}
+h1,h2,h3{font-family:"Playfair Display",Georgia,serif;font-weight:600}
+.hidden{display:none!important}
+button,input,select,textarea{font:inherit;color:inherit}
+.btn{border:1px solid var(--gold);background:transparent;color:var(--gold);padding:9px 16px;border-radius:999px;cursor:pointer;transition:.2s;white-space:nowrap}
+.btn:hover{background:rgba(201,162,77,.14);transform:translateY(-1px)}
+.btn.gold{background:linear-gradient(135deg,#dcb865,#b8923f);color:#1a1405;border-color:transparent;font-weight:600}
+.btn.green{background:linear-gradient(135deg,#25D366,#128C7E);color:#fff;border-color:transparent}
+.btn.red{border-color:var(--red);color:var(--red)}
+.btn.sm{padding:6px 12px;font-size:13px}
+.btn.active{background:linear-gradient(135deg,#dcb865,#b8923f);color:#1a1405;border-color:transparent;font-weight:600}
+.btn:disabled{opacity:.6;cursor:wait}
+input,select,textarea{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;width:100%;outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--gold)}
+label{display:block;font-size:13px;color:var(--muted);margin:12px 0 5px}
+.gate{min-height:100vh;display:grid;place-items:center;padding:20px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:28px;width:100%;max-width:440px}
+.card h2{color:var(--gold);margin-bottom:6px}
+.card p{color:var(--muted);font-size:14px;line-height:1.5}
+.msg{margin-top:12px;font-size:14px;color:var(--red)}
+.note{color:var(--muted);font-size:13px;line-height:1.5;margin-bottom:14px}
+code{font-size:12px;color:var(--muted);word-break:break-all}
+.app{display:grid;grid-template-columns:240px 1fr;min-height:100vh}
+aside{background:var(--panel);border-right:1px solid var(--line);padding:22px 14px;position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:6px}
+.brand{font-family:"Playfair Display",Georgia,serif;font-size:22px;color:var(--gold);letter-spacing:2px;padding:0 10px 16px}
+.nav{display:flex;align-items:center;justify-content:space-between;width:100%;text-align:left;background:none;border:none;padding:11px 12px;border-radius:12px;color:var(--muted);cursor:pointer;transition:.2s}
+.nav:hover{background:var(--panel2);color:var(--ivory)}
+.nav.active{background:rgba(201,162,77,.14);color:var(--gold)}
+.badge{background:var(--wine);color:#fff;border-radius:999px;font-size:11px;padding:2px 8px}
+.spacer{flex:1}
+main{padding:28px clamp(16px,3vw,40px);min-width:0}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:22px}
+.top h2{font-size:28px}
+.grid4{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;margin-bottom:20px}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:20px}
+.stat small{color:var(--muted)}
+.stat b{display:block;font-size:28px;color:var(--gold);margin-top:6px;font-family:"Playfair Display",Georgia,serif}
+.grid2{display:grid;grid-template-columns:2fr 1fr;gap:16px;margin-bottom:20px}
+.grid-eq{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:20px}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:20px;min-width:0}
+.box h3{margin-bottom:14px;font-size:18px}
+.chartwrap{position:relative;height:280px}
+.tools{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.tools input,.tools select{width:auto;min-width:180px}
+.tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:16px;background:var(--panel)}
+table{width:100%;border-collapse:collapse;min-width:720px}
+th,td{padding:12px 14px;text-align:left;border-bottom:1px solid var(--line);font-size:14px;vertical-align:middle}
+th{color:var(--muted);font-weight:500;font-size:12px;text-transform:uppercase;letter-spacing:.06em}
+tr:last-child td{border-bottom:none}
+td select{padding:6px 10px;border-radius:999px;width:auto}
+.thumb{width:48px;height:48px;border-radius:12px;object-fit:cover;background:var(--panel2);display:block}
+.photo-frame{position:relative;display:block;width:48px;height:48px;border-radius:12px;overflow:hidden;background:var(--panel2);border:1px solid var(--line)}
+.photo-frame img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:1}
+.photo-placeholder{position:absolute;inset:0;display:grid;place-items:center;font-size:10px;color:var(--muted)}
+.photo-preview{display:block;width:100%;max-height:180px;object-fit:cover;border-radius:12px;margin-top:8px;background:var(--panel2)}
+.photo-banner{margin:10px 0;padding:10px 12px;border:1px solid var(--gold);border-radius:12px;color:var(--gold);font-size:13px}
+.pill{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;background:var(--panel2);border:1px solid var(--line)}
+.pill.disabled{background:rgba(229,115,115,.12);border-color:var(--red);color:#e57373}
+.rank{display:flex;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.rank:last-child{border-bottom:none}
+.rank-n{width:28px;height:28px;flex:0 0 28px;display:grid;place-items:center;border-radius:50%;background:rgba(201,162,77,.14);color:var(--gold);font-weight:700;font-size:13px}
+.rank-main{flex:1;min-width:0}
+.rank-main small{display:block;color:var(--muted);margin-top:2px}
+.empty{padding:36px;text-align:center;color:var(--muted)}
+.actions{display:flex;gap:6px;flex-wrap:wrap}
+.switch{width:42px;height:24px;appearance:none;background:#3a382f;border-radius:999px;position:relative;cursor:pointer;border:none;padding:0;transition:.2s}
+.switch::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:.2s}
+.switch:checked{background:var(--gold)}
+.switch:checked::after{left:21px}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.7);display:grid;place-items:center;padding:16px;z-index:50}
+.modal-box{background:var(--panel);border:1px solid var(--gold);border-radius:20px;padding:26px;width:100%;max-width:620px;max-height:90vh;overflow:auto}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.checks{display:flex;gap:16px;flex-wrap:wrap;margin-top:14px}
+.checks label{display:flex;align-items:center;gap:8px;margin:0;color:var(--ivory)}
+.checks input{width:auto}
+.line{display:flex;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.line:last-child{border:none}
+#toasts{position:fixed;right:18px;bottom:18px;display:flex;flex-direction:column;gap:10px;z-index:99}
+.toast{background:var(--panel2);border:1px solid var(--gold);padding:12px 18px;border-radius:14px;box-shadow:0 8px 24px rgba(0,0,0,.5);max-width:320px}
+.toast.err{border-color:var(--red)}
+.msgcard{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:12px}
+.msgcard.unread{border-color:var(--gold)}
+.linkbtn{background:none;border:none;color:var(--gold);cursor:pointer;padding:0;font-size:13px;text-decoration:underline;margin-top:12px}
+.stars{color:var(--gold);letter-spacing:2px}
+.filterbar{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:14px}
+.filterbar label{margin:0;flex:1;min-width:130px}
+.filterbar input,.filterbar select{width:100%}
+.kv{font-size:12px;color:var(--muted);white-space:pre-wrap;word-break:break-word}
+/* The print engine writes a complete document here, then hides the dashboard. */
+#printArea{display:none}
+@media print{
+  @page{size:A4;margin:14mm}
+  html,body{background:#fff!important;color:#111!important}
+  body>*:not(#printArea){display:none!important}
+  #printArea{display:block!important;color:#111;font:11pt/1.4 Arial,Helvetica,sans-serif}
+  .print-doc{width:100%;color:#111}
+  .print-head{text-align:center;border-bottom:2px solid #111;padding-bottom:8px;margin-bottom:14px}
+  .print-brand{font-family:"Playfair Display",Georgia,serif;font-size:24pt;letter-spacing:5px;font-weight:600}
+  .print-wa{margin-top:4px;font-size:9pt;letter-spacing:.03em}
+  .print-title{text-align:center;font-size:13pt;font-weight:700;letter-spacing:.12em;text-transform:uppercase;margin:4px 0 2px}
+  .print-subtitle{text-align:center;font-size:10pt;color:#444;margin-bottom:14px}
+  .print-meta,.print-totals,.print-items,.print-statuses{width:100%;border-collapse:collapse}
+  .print-meta{margin-bottom:12px}
+  .print-meta th{width:150px;text-align:left;font-weight:700;padding:3px 0;vertical-align:top}
+  .print-meta td{padding:3px 0;vertical-align:top;white-space:pre-wrap}
+  .print-items{margin-top:8px;font-size:10pt}
+  .print-items th,.print-items td{padding:6px 5px;border-bottom:1px solid #bbb;text-align:left;vertical-align:top}
+  .print-items th{font-size:9pt;text-transform:uppercase;letter-spacing:.04em;border-bottom:1px solid #111}
+  .print-items .right,.print-totals .right{text-align:right}
+  .print-items tr,.print-totals tr{page-break-inside:avoid}
+  .print-totals{width:62%;margin:12px 0 0 auto;font-size:10pt}
+  .print-totals th,.print-totals td{padding:4px 5px}
+  .print-totals th{text-align:left;font-weight:400}
+  .print-totals .grand td,.print-totals .grand th{padding-top:8px;border-top:2px solid #111;font-weight:700;font-size:12pt}
+  .print-detail{margin-top:10px;font-size:10pt}
+  .print-note{margin-top:8px;font-size:9pt;color:#333;white-space:pre-wrap}
+  .print-summary{width:100%;border-collapse:collapse;margin-bottom:12px;font-size:10pt}
+  .print-summary th,.print-summary td{border:1px solid #bbb;padding:7px 8px;text-align:left}
+  .print-summary th{background:#f2f2f2;width:50%;font-weight:400}
+  .print-summary td{font-weight:700;text-align:right}
+  .print-statuses{margin-bottom:12px;font-size:9pt}
+  .print-statuses th,.print-statuses td{border:1px solid #bbb;padding:5px;text-align:center}
+  .print-statuses th{background:#f2f2f2;text-transform:uppercase;font-weight:600}
+  .print-empty{text-align:center!important;color:#555;padding:18px!important}
+  .print-footer{margin-top:18px;border-top:1px solid #bbb;padding-top:8px;text-align:center;font-size:8pt;color:#555}
+  .screen-only{display:none!important}
+}
+@media(max-width:860px){.app{grid-template-columns:1fr}aside{position:static;height:auto;flex-direction:row;flex-wrap:wrap;overflow-x:auto}.brand{width:100%}.spacer{display:none}.grid2,.grid-eq{grid-template-columns:1fr}.row2{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<!-- ACCESS GATE: only the login card is shown to signed-out visitors. -->
+<div id="gate" class="gate">
+  <div class="card" id="gate-checking">
+    <h2>AURELIA</h2>
+    <p id="checkingMsg">Checking access…</p>
+  </div>
+  <div class="card hidden" id="gate-login">
+    <h2>Owner Portal</h2>
+    <p>Sign in with one of the three owner accounts. MFA is required before going live.</p>
+    <label>Email</label><input id="email" type="email" autocomplete="username">
+    <label>Password</label><input id="password" type="password" autocomplete="current-password">
+    <button class="btn gold" style="margin-top:16px;width:100%" id="loginBtn">Sign in</button>
+    <div class="msg" id="loginMsg"></div>
+    <button class="linkbtn" id="forgotOpen">Forgot password?</button>
+  </div>
+  <div class="card hidden" id="gate-denied">
+    <h2>Not authorized</h2>
+    <p id="deniedMsg">Only the three owner accounts can use this portal.</p>
+    <button class="linkbtn" id="deniedBack">Back to sign in</button>
+  </div>
+  <div class="card hidden" id="gate-forgot">
+    <h2>Reset password</h2>
+    <p>Enter your admin email. If the account exists, a one-time link will be sent and will expire in 30 minutes.</p>
+    <label>Email</label><input id="forgotEmail" type="email" autocomplete="email">
+    <button class="btn gold" style="margin-top:16px;width:100%" id="forgotBtn">Send reset link</button>
+    <div class="msg" id="forgotMsg"></div>
+    <button class="linkbtn" id="forgotBack">Back to sign in</button>
+  </div>
+  <div class="card hidden" id="gate-reset">
+    <h2>Choose a new password</h2>
+    <p>This link can be used once and expires after 30 minutes.</p>
+    <label>New password</label><input id="resetPassword" type="password" autocomplete="new-password">
+    <label>Confirm password</label><input id="resetConfirm" type="password" autocomplete="new-password">
+    <input type="hidden" id="resetToken">
+    <button class="btn gold" style="margin-top:16px;width:100%" id="resetBtn">Update password</button>
+    <div class="msg" id="resetMsg"></div>
+  </div>
+  <div class="card hidden" id="gate-invite">
+    <h2>Set up your admin account</h2>
+    <p>Choose your own password. The owner never sees it.</p>
+    <label>Your name</label><input id="inviteName" type="text" autocomplete="name">
+    <label>Password</label><input id="invitePassword" type="password" autocomplete="new-password">
+    <label>Confirm password</label><input id="inviteConfirm" type="password" autocomplete="new-password">
+    <input type="hidden" id="inviteToken">
+    <button class="btn gold" style="margin-top:16px;width:100%" id="inviteBtn">Create account</button>
+    <div class="msg" id="inviteMsg"></div>
+  </div>
+</div>
+
+<!-- APP: stays hidden until the session AND the admin role are confirmed. -->
+<div id="app" class="app hidden">
+  <aside>
+    <div class="brand">AURELIA</div>
+    <button class="nav active" data-view="overview">Overview</button>
+    <button class="nav" data-view="orders">Orders <span class="badge hidden" id="bOrders">0</span></button>
+    <button class="nav" data-view="reports">Reports</button>
+    <button class="nav" data-view="menu">Menu</button>
+    <button class="nav" data-view="categories">Categories</button>
+    <button class="nav" data-view="reservations">Reservations <span class="badge hidden" id="bRes">0</span></button>
+    <button class="nav" data-view="messages">Messages <span class="badge hidden" id="bMsg">0</span></button>
+    <button class="nav" data-view="coupons">Coupons</button>
+    <button class="nav hidden" data-view="owners">Owners</button>
+    <button class="nav hidden" data-view="admins" data-owner-only>Manage Admins</button>
+    <button class="nav" data-view="activity">Activity</button>
+    <button class="nav" data-view="feedback">Feedback</button>
+    <button class="nav" data-view="subscribers">Subscribers</button>
+    <button class="nav" data-view="security">Change Password</button>
+    <div class="spacer"></div>
+    <div style="padding:0 10px;color:var(--muted);font-size:12px" id="who"></div>
+    <button class="btn sm" id="logout" style="margin:8px 10px 0">Sign out</button>
+  </aside>
+  <main>
+    <section id="v-overview"></section>
+    <section id="v-orders" class="hidden"></section>
+    <section id="v-reports" class="hidden"></section>
+    <section id="v-menu" class="hidden"></section>
+    <section id="v-categories" class="hidden"></section>
+    <section id="v-reservations" class="hidden"></section>
+    <section id="v-messages" class="hidden"></section>
+    <section id="v-coupons" class="hidden"></section>
+    <section id="v-owners" class="hidden"></section>
+    <section id="v-admins" class="hidden"></section>
+    <section id="v-activity" class="hidden"></section>
+    <section id="v-feedback" class="hidden"></section>
+    <section id="v-subscribers" class="hidden"></section>
+    <section id="v-security" class="hidden"></section>
+  </main>
+</div>
+
+<div id="modal" class="modal hidden"><div class="modal-box" id="modalBox"></div></div>
+<div id="toasts"></div>
+<!-- Print-only output. The dashboard, modal, sidebar, charts and buttons are hidden in print. -->
+<div id="printArea" aria-hidden="true"></div>
+
+<script src="../js/datetime.js"></script>
+<script src="../js/supabase-config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+<script>
+const SUPABASE_URL = window.SUPABASE_URL || '';
+const SUPABASE_KEY = window.SUPABASE_ANON_KEY || '';
+const STATUSES = ['pending','confirmed','preparing','ready','out_for_delivery','delivered','cancelled'];
+const RES_STATUSES = ['pending','confirmed','cancelled','completed'];
+const RES_ACTIONS = [['confirmed','Confirm'],['completed','Complete'],['cancelled','Cancel']];
+const IDLE_MS = 30 * 60 * 1000;
+
+let sb = null, view = 'overview', charts = {}, currentUser = null, currentRole = null, isOwner = false;
+let idleTimer = null, idleWatching = false, authUnsub = null, denyMode = false, liveChannel = null;
+const S = {
+  orders: [], items: [], cats: [], res: [], msgs: [], coupons: [],
+  owners: [], profiles: [], audit: [], activity: [], feedback: [], subscribers: [], admins: [],
+  ordFilter: '', ordSearch: '', menuSearch: '',
+  actFilter: { admin: '', action: '', from: '', to: '' },
+  earningsPeriod: 'daily', earningsRange: null
+};
+
+const DT = window.AureliaDateTime;
+const $ = (s, r = document) => r.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money = n => 'Rs. ' + Number(n || 0).toLocaleString('en-PK', { maximumFractionDigits: 0 });
+/* Every displayed instant uses the shared Asia/Karachi 12-hour helper. */
+const when = d => DT.formatShort(d);
+const fullWhen = d => DT.formatDateTime(d);
+const dateKey = d => DT.karachiDateKey(d);
+const monthKey = k => String(k || '').slice(0, 7);
+const yearKey = k => String(k || '').slice(0, 4);
+const prettyDateKey = k => DT.formatDateKey(k);
+const label = s => String(s ?? '').replace(/_/g, ' ').replace(/^./, c => c.toUpperCase());
+const waPhone = p => { const d = String(p || '').replace(/\D/g, ''); return d.startsWith('0') ? '92' + d.slice(1) : d; };
+const OWNER_WHATSAPP = '923329226843';
+const agoLabel = d => `<span data-timeago="${esc(d)}">${esc(DT.timeAgo(d))}</span>`;
+function refreshAgoLabels() {
+  document.querySelectorAll('[data-timeago]').forEach(el => {
+    const value = el.getAttribute('data-timeago');
+    const text = DT.timeAgo(value);
+    if (el.textContent !== text) el.textContent = text;
+  });
+}
+window.setInterval(refreshAgoLabels, 60000);
+const printWhatsapp = () => {
+  const d = OWNER_WHATSAPP.replace(/\D/g, '');
+  return `+${d.slice(0, 2)} ${d.slice(2, 5)} ${d.slice(5)}`;
+};
+/* Coupon codes are not a column on orders. Checkout writes the real code
+   into notes; read it back for both the modal and the printed receipt. */
+function splitNotes(o) {
+  const raw = String(o && o.notes ? o.notes : '');
+  const match = raw.match(/(?:^|\s·\s)Coupon:\s*([A-Za-z0-9_-]+)/i);
+  return {
+    coupon: (o && o.coupon_code) || (match ? match[1] : ''),
+    notes: raw.replace(/\s*·\s*Coupon:\s*[A-Za-z0-9_-]+/i, '').trim()
+  };
+}
+
+/* ---------- earnings helpers ----------
+   All periods use Asia/Karachi calendar dates from created_at. Cancelled
+   orders are excluded from every revenue figure and from average order value. */
+const orderKey = o => dateKey(o.created_at);
+const liveOrders = list => (Array.isArray(list) ? list : S.orders).filter(o => o.status !== 'cancelled');
+const sumOrders = list => liveOrders(list).reduce((a, o) => a + (Number(o.total) || 0), 0);
+function summarizeOrders(list) {
+  const orders = liveOrders(list);
+  const revenue = orders.reduce((a, o) => a + (Number(o.total) || 0), 0);
+  return { count: orders.length, revenue, aov: orders.length ? revenue / orders.length : 0 };
+}
+function dailyBuckets(orders, days) {
+  const today = dateKey(new Date());
+  const buckets = Array.from({ length: days }, (_, i) => {
+    const key = DT.addDaysToKey(today, i - (days - 1));
+    return { key, label: DT.formatDateKey(key, 'short'), orders: [] };
+  });
+  const map = new Map(buckets.map(b => [b.key, b]));
+  orders.forEach(o => { const b = map.get(orderKey(o)); if (b) b.orders.push(o); });
+  return buckets;
+}
+function weeklyBuckets(orders, weeks) {
+  const first = DT.addDaysToKey(DT.karachiWeekStartKey(new Date()), -(weeks - 1) * 7);
+  return Array.from({ length: weeks }, (_, i) => {
+    const from = DT.addDaysToKey(first, i * 7), to = DT.addDaysToKey(from, 7);
+    return {
+      key: from, from, to,
+      label: DT.formatDateKey(from, 'short'),
+      orders: orders.filter(o => { const k = orderKey(o); return k >= from && k < to; })
+    };
+  });
+}
+function monthlyBuckets(orders, months) {
+  const first = DT.addMonthsToKey(dateKey(new Date()).slice(0, 8) + '01', -(months - 1));
+  const buckets = Array.from({ length: months }, (_, i) => {
+    const key = DT.addMonthsToKey(first, i).slice(0, 7);
+    return { key, label: DT.formatDateKey(key + '-01', 'month'), orders: [] };
+  });
+  const map = new Map(buckets.map(b => [b.key, b]));
+  orders.forEach(o => { const b = map.get(monthKey(orderKey(o))); if (b) b.orders.push(o); });
+  return buckets;
+}
+function yearlyBuckets(orders) {
+  const current = Number(yearKey(dateKey(new Date())));
+  const found = orders.map(o => Number(yearKey(orderKey(o)))).filter(y => Number.isFinite(y));
+  const first = found.length ? Math.min(...found) : current;
+  const last = Math.max(current, ...found);
+  const buckets = Array.from({ length: last - first + 1 }, (_, i) => {
+    const y = String(first + i);
+    return { key: y, label: y, orders: [] };
+  });
+  const map = new Map(buckets.map(b => [b.key, b]));
+  orders.forEach(o => { const b = map.get(yearKey(orderKey(o))); if (b) b.orders.push(o); });
+  return buckets;
+}
+function customBuckets(orders, from, to) {
+  const startMs = Date.parse(from + 'T00:00:00Z'), endMs = Date.parse(to + 'T00:00:00Z');
+  const days = Math.round((endMs - startMs) / 86400000) + 1;
+  const scoped = orders.filter(o => { const k = orderKey(o); return k >= from && k <= to; });
+  if (days <= 62) {
+    const buckets = Array.from({ length: days }, (_, i) => {
+      const key = DT.addDaysToKey(from, i);
+      return { key, label: DT.formatDateKey(key, 'short'), orders: [] };
+    });
+    const map = new Map(buckets.map(b => [b.key, b]));
+    scoped.forEach(o => { const b = map.get(orderKey(o)); if (b) b.orders.push(o); });
+    return { buckets, note: `Custom range: ${days} day(s), shown daily.` };
+  }
+  if (days <= 730) {
+    const months = (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 +
+      (Number(to.slice(5, 7)) - Number(from.slice(5, 7))) + 1;
+    const firstMonth = from.slice(0, 8) + '01';
+    const buckets = Array.from({ length: months }, (_, i) => {
+      const key = DT.addMonthsToKey(firstMonth, i).slice(0, 7);
+      return { key, label: DT.formatDateKey(key + '-01', 'month'), orders: [] };
+    });
+    const map = new Map(buckets.map(b => [b.key, b]));
+    scoped.forEach(o => { const b = map.get(monthKey(orderKey(o))); if (b) b.orders.push(o); });
+    return { buckets, note: `Custom range: ${days} day(s), shown monthly.` };
+  }
+  const startYear = Number(from.slice(0, 4)), endYear = Number(to.slice(0, 4));
+  const buckets = Array.from({ length: endYear - startYear + 1 }, (_, i) => {
+    const y = String(startYear + i);
+    return { key: y, label: y, orders: [] };
+  });
+  const map = new Map(buckets.map(b => [b.key, b]));
+  scoped.forEach(o => { const b = map.get(yearKey(orderKey(o))); if (b) b.orders.push(o); });
+  return { buckets, note: `Custom range: ${days} day(s), shown yearly.` };
+}
+function earningsData(includeCancelled) {
+  const orders = includeCancelled ? (Array.isArray(S.orders) ? S.orders : []) : liveOrders(S.orders);
+  const range = S.earningsRange;
+  if (S.earningsPeriod === 'custom' && range && /^\d{4}-\d{2}-\d{2}$/.test(range.from) && /^\d{4}-\d{2}-\d{2}$/.test(range.to) && range.from <= range.to) {
+    const r = customBuckets(orders, range.from, range.to);
+    return { label: `${DT.formatDateKey(range.from)} → ${DT.formatDateKey(range.to)}`, note: r.note, buckets: r.buckets };
+  }
+  if (S.earningsPeriod === 'weekly') return { label: 'Last 12 weeks', note: 'Weekly buckets run Monday to Sunday.', buckets: weeklyBuckets(orders, 12) };
+  if (S.earningsPeriod === 'monthly') return { label: 'Last 12 months', note: 'Monthly buckets use calendar months.', buckets: monthlyBuckets(orders, 12) };
+  if (S.earningsPeriod === 'yearly') return { label: 'All years', note: 'Yearly buckets use calendar years.', buckets: yearlyBuckets(orders) };
+  return { label: 'Last 30 days', note: 'Daily buckets are the last 30 calendar days.', buckets: dailyBuckets(orders, 30) };
+}
+/* Photo helper: a real public URL renders; anything else shows a clean
+   "No photo" tile instead of a broken image icon. */
+const dishPhoto = (url, alt) => {
+  const src = String(url || '').trim();
+  if (!/^https?:\/\//i.test(src)) return '<span class="photo-frame"><span class="photo-placeholder">No photo</span></span>';
+  return '<span class="photo-frame"><span class="photo-placeholder">No photo</span><img src="' + esc(src) + '" alt="' + esc(alt || '') + '" loading="lazy" onerror="this.style.display=\'none\'"></span>';
+};
+const slugify = s => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const sortedCats = () => S.cats.slice().sort((a, b) =>
+  (Number(a.sort_order) || 0) - (Number(b.sort_order) || 0) || String(a.name).localeCompare(String(b.name)));
+
+function toast(msg, err) {
+  const t = document.createElement('div');
+  t.className = 'toast' + (err ? ' err' : '');
+  t.textContent = msg;
+  $('#toasts').appendChild(t);
+  setTimeout(() => t.remove(), 4500);
+}
+async function callFunction(name, body) {
+  const { data, error } = await sb.functions.invoke(name, { body });
+  if (!error) return data || {};
+  let message = error.message || 'Request failed.';
+  try {
+    const detail = await error.context.json();
+    if (detail && detail.error) message = detail.error;
+  } catch (e) {}
+  throw new Error(message);
+}
+function downloadCsv(rows, filename) {
+  const csv = rows.map(r => r.map(v => '"' + String(v ?? '').replace(/"/g, '""') + '"').join(',')).join('\n');
+  const url = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' }));
+  const a = document.createElement('a');
+  a.href = url; a.download = filename; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 0);
+}
+function beep() {
+  try {
+    const a = new (window.AudioContext || window.webkitAudioContext)(), o = a.createOscillator(), g = a.createGain();
+    o.connect(g); g.connect(a.destination); o.frequency.value = 880; g.gain.value = .08; o.start();
+    setTimeout(() => { o.stop(); a.close(); }, 250);
+  } catch (e) {}
+}
+function openModal(html) { $('#modalBox').innerHTML = html; $('#modal').classList.remove('hidden'); }
+function closeModal() { $('#modal').classList.add('hidden'); $('#modalBox').innerHTML = ''; }
+$('#modal').addEventListener('click', e => { if (e.target.id === 'modal') closeModal(); });
+
+/* ---------- printing ---------- */
+let titleBeforePrint = null;
+window.addEventListener('afterprint', () => {
+  if (titleBeforePrint !== null) { document.title = titleBeforePrint; titleBeforePrint = null; }
+});
+function printDocument(title, html) {
+  $('#printArea').innerHTML = html;
+  if (titleBeforePrint === null) titleBeforePrint = document.title;
+  document.title = title;
+  window.print();
+}
+function printHead() {
+  return `<div class="print-head"><div class="print-brand">AURELIA</div><div class="print-wa">WhatsApp: ${esc(printWhatsapp())}</div></div>`;
+}
+function printFooter(extra) {
+  return `<div class="print-footer">${extra ? esc(extra) + ' &middot; ' : ''}AURELIA &middot; WhatsApp ${esc(printWhatsapp())}</div>`;
+}
+function receiptHtml(o) {
+  const { coupon, notes } = splitNotes(o);
+  const items = Array.isArray(o.order_items) ? o.order_items : [];
+  const val = v => String(v ?? '').trim() || '—';
+  const meta = [
+    ['Order no', val(o.order_no)],
+    ['Date & time', fullWhen(o.created_at)],
+    ['Customer', val(o.customer_name)],
+    ['Phone', val(o.customer_phone)],
+    ['Order type', val(label(o.order_type))],
+    ['Status', val(label(o.status))],
+    ['Payment method', val(label(o.payment_method))]
+  ];
+  if (String(o.address || '').trim()) meta.push(['Delivery address', String(o.address).trim()]);
+  const itemRows = items.length ? items.map(i => {
+    const unit = Number(i.unit_price) || 0, qty = Number(i.quantity) || 0;
+    const line = Number(i.line_total ?? unit * qty) || 0;
+    return `<tr><td>${esc(val(i.item_name))}</td><td class="right">${money(unit)}</td><td class="right">${qty}</td><td class="right">${money(line)}</td></tr>`;
+  }).join('') : '<tr><td colspan="4" class="print-empty">No items recorded for this order.</td></tr>';
+  return `${printHead()}
+    <div class="print-title">Order receipt</div>
+    <table class="print-meta">${meta.map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join('')}</table>
+    <table class="print-items"><thead><tr><th>Item</th><th class="right">Unit price</th><th class="right">Qty</th><th class="right">Line total</th></tr></thead><tbody>${itemRows}</tbody></table>
+    <table class="print-totals">
+      <tr><th>Subtotal</th><td class="right">${money(o.subtotal)}</td></tr>
+      <tr><th>Delivery fee</th><td class="right">${money(o.delivery_fee)}</td></tr>
+      <tr><th>Discount</th><td class="right">− ${money(o.discount)}${coupon ? ` (${esc(coupon)})` : ''}</td></tr>
+      <tr class="grand"><th>GRAND TOTAL</th><td class="right">${money(o.total)}</td></tr>
+    </table>
+    ${notes ? `<p class="print-note"><b>Notes:</b> ${esc(notes)}</p>` : ''}
+    ${printFooter('Generated ' + fullWhen(new Date()))}`;
+}
+function printOrderReceipt(id) {
+  const o = S.orders.find(x => x.id === id);
+  if (!o) return toast('This order is no longer loaded. Refresh and try again.', true);
+  printDocument('AURELIA receipt ' + (o.order_no || ''), `<div class="print-doc print-receipt">${receiptHtml(o)}</div>`);
+}
+function valOrDash(v) { return String(v ?? '').trim() || '—'; }
+function reportDocument(title, subtitle, source) {
+  const list = (Array.isArray(source) ? source : []).slice()
+    .sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
+  const earningOrders = list.filter(o => o.status !== 'cancelled');
+  const revenue = earningOrders.reduce((a, o) => a + (Number(o.total) || 0), 0);
+  const cancelled = list.length - earningOrders.length;
+  const statusCell = s => `<th>${esc(label(s))}</th><td>${list.filter(o => o.status === s).length}</td>`;
+  const orderRows = list.length ? list.map((o, i) => `<tr>
+    <td>${i + 1}</td>
+    <td>${DT.formatTime(o.created_at)}</td>
+    <td>${esc(valOrDash(o.order_no))}</td>
+    <td>${esc(valOrDash(o.customer_name))}<br><small>${esc(valOrDash(o.customer_phone))}</small></td>
+    <td>${esc(label(o.order_type))}</td>
+    <td>${esc(label(o.status))}</td>
+    <td class="right">${money(o.total)}</td></tr>`).join('')
+    : '<tr><td colspan="7" class="print-empty">No orders in this period yet.</td></tr>';
+  return `${printHead()}
+    <div class="print-title">${esc(title)}</div>
+    <div class="print-subtitle">${esc(subtitle)}</div>
+    <table class="print-summary">
+      <tr><th>Total orders</th><td>${list.length}</td></tr>
+      <tr><th>Total revenue (cancelled orders excluded)</th><td>${money(revenue)}</td></tr>
+      <tr><th>Cancelled orders</th><td>${cancelled}</td></tr>
+    </table>
+    <table class="print-statuses"><tr>${STATUSES.slice(0, 4).map(statusCell).join('')}</tr><tr>${STATUSES.slice(4).map(statusCell).join('')}</tr></table>
+    <table class="print-items"><thead><tr><th>#</th><th>Time</th><th>Order</th><th>Customer</th><th>Type</th><th>Status</th><th class="right">Total</th></tr></thead><tbody>${orderRows}</tbody></table>
+    ${printFooter('Generated ' + fullWhen(new Date()))}`;
+}
+function dailyReportHtml(date, source) {
+  const rows = Array.isArray(source) ? source : S.orders;
+  return reportDocument('Daily sales report', prettyDateKey(date), rows.filter(o => dateKey(o.created_at) === date));
+}
+function printPeriodReport() {
+  const data = earningsData(true);
+  const list = data.buckets.reduce((a, b) => a.concat(b.orders), []);
+  printDocument('AURELIA period report ' + data.label, `<div class="print-doc print-report">${reportDocument('Period sales report', data.label, list)}</div>`);
+}
+async function printDailyReport(date) {
+  const d = date || dateKey(new Date());
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return toast('Choose a valid report date.', true);
+  const btn = $('#printDaily');
+  if (btn) { btn.disabled = true; btn.textContent = 'Preparing report…'; }
+  try {
+    let orders = null;
+    if (sb) {
+      const range = DT.karachiDayRangeForDate(d);
+      const { data, error } = await sb.from('orders')
+        .select('*, order_items(*)')
+        .gte('created_at', range.startISO)
+        .lt('created_at', range.endISO)
+        .order('created_at', { ascending: true });
+      if (error) throw error;
+      orders = data || [];
+    }
+    printDocument('AURELIA daily report ' + d, `<div class="print-doc print-report">${dailyReportHtml(d, orders)}</div>`);
+  } catch (e) {
+    toast('Could not load orders for that date: ' + (e && e.message ? e.message : 'Unknown error'), true);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = 'Print daily report'; }
+  }
+}
+
+/* ---------- access control ---------- */
+function showGate(which) {
+  clearTimeout(idleTimer);
+  $('#gate').classList.remove('hidden');
+  $('#app').classList.add('hidden');
+  ['checking', 'login', 'denied', 'forgot', 'reset', 'invite'].forEach(n => $('#gate-' + n).classList.toggle('hidden', n !== which));
+}
+function deny(message) {
+  denyMode = true;
+  currentUser = null; currentRole = null; isOwner = false;
+  if (authUnsub) { try { authUnsub(); } catch (e) {} authUnsub = null; }
+  if (sb && liveChannel) { try { sb.removeChannel(liveChannel); } catch (e) {} liveChannel = null; }
+  clearTimeout(idleTimer);
+  if (sb) sb.auth.signOut().catch(() => {});
+  showGate('denied');
+  $('#deniedMsg').textContent = message || 'Only the three owner accounts can use this portal.';
+}
+function watchIdle() {
+  if (idleWatching) return;
+  idleWatching = true;
+  ['mousemove', 'keydown', 'click', 'scroll', 'touchstart'].forEach(ev =>
+    document.addEventListener(ev, () => {
+      if (!$('#app').classList.contains('hidden')) {
+        clearTimeout(idleTimer);
+        idleTimer = setTimeout(expire, IDLE_MS);
+      }
+    }, { passive: true }));
+}
+function expire() {
+  denyMode = true;
+  currentUser = null; currentRole = null; isOwner = false;
+  clearTimeout(idleTimer);
+  if (sb && liveChannel) { try { sb.removeChannel(liveChannel); } catch (e) {} liveChannel = null; }
+  if (sb) sb.auth.signOut().catch(() => {});
+  showGate('denied');
+  $('#deniedMsg').textContent = 'Session expired after 30 minutes of inactivity. Please sign in again.';
+}
+function gateMsg(id, text, good) {
+  const el = $(id);
+  el.textContent = text;
+  el.style.color = good ? 'var(--green)' : 'var(--red)';
+}
+async function finishPublicFlow(message) {
+  window.history.replaceState({}, '', location.pathname);
+  $('#password').value = '';
+  showGate('login');
+  gateMsg('#loginMsg', message, true);
+}
+async function boot() {
+  showGate('checking');
+  watchIdle();
+  if (!SUPABASE_URL || !SUPABASE_KEY || !window.supabase || typeof window.supabase.createClient !== 'function') {
+    $('#checkingMsg').textContent = 'Portal is not configured. Check js/supabase-config.js and the Supabase script.';
+    return;
+  }
+  sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+  const params = new URLSearchParams(location.search);
+  if (params.has('reset') || params.has('invite')) {
+    await sb.auth.signOut().catch(() => {});
+    if (params.has('reset')) {
+      $('#resetToken').value = params.get('reset') || '';
+      showGate('reset');
+    } else {
+      $('#inviteToken').value = params.get('invite') || '';
+      showGate('invite');
+    }
+    return;
+  }
+
+  const { data } = await sb.auth.getSession();
+  if (!data.session) { showGate('login'); return; }
+  await enter(data.session.user);
+  const sub = sb.auth.onAuthStateChange((event, session) => {
+    if (event === 'SIGNED_OUT' || !session) { clearTimeout(idleTimer); if (!denyMode) showGate('login'); }
+    else if (event === 'TOKEN_REFRESHED') currentUser = session.user;
+  });
+  authUnsub = sub && sub.data && sub.data.subscription ? sub.data.subscription : null;
+}
+$('#loginBtn').onclick = async () => {
+  denyMode = false;
+  gateMsg('#loginMsg', '', false);
+  $('#loginMsg').style.color = '';
+  const button = $('#loginBtn');
+  button.disabled = true;
+  try {
+    const data = await callFunction('auth-flow', {
+      action: 'login',
+      email: $('#email').value.trim(),
+      password: $('#password').value
+    });
+    const { error } = await sb.auth.setSession(data.session);
+    if (error) throw error;
+    await enter(data.session.user);
+  } catch (e) {
+    gateMsg('#loginMsg', (e && e.message) || 'Sign in failed.', false);
+  } finally {
+    button.disabled = false;
+  }
+};
+$('#forgotOpen').onclick = () => { gateMsg('#forgotMsg', '', false); showGate('forgot'); };
+$('#forgotBack').onclick = () => { gateMsg('#loginMsg', '', false); showGate('login'); };
+$('#deniedBack').onclick = () => { denyMode = false; gateMsg('#loginMsg', '', false); showGate('login'); };
+$('#forgotBtn').onclick = async () => {
+  const button = $('#forgotBtn');
+  button.disabled = true;
+  const generic = 'If that account exists, a reset link has been sent. It expires in 30 minutes.';
+  try {
+    await callFunction('auth-flow', { action: 'forgot', email: $('#forgotEmail').value.trim() });
+  } catch (e) {}
+  gateMsg('#forgotMsg', generic, true);
+  button.disabled = false;
+};
+$('#resetBtn').onclick = async () => {
+  const password = $('#resetPassword').value;
+  if (password.length < 8 || password !== $('#resetConfirm').value) {
+    gateMsg('#resetMsg', 'Passwords must match and be at least 8 characters.', false);
+    return;
+  }
+  const button = $('#resetBtn');
+  button.disabled = true;
+  try {
+    const data = await callFunction('auth-flow', {
+      action: 'reset', token: $('#resetToken').value, password: password
+    });
+    await finishPublicFlow(data.message || 'Password updated. Please sign in.');
+  } catch (e) {
+    gateMsg('#resetMsg', (e && e.message) || 'Could not update the password.', false);
+  } finally {
+    button.disabled = false;
+  }
+};
+$('#inviteBtn').onclick = async () => {
+  const password = $('#invitePassword').value;
+  if ($('#inviteName').value.trim().length < 2 || password.length < 8 || password !== $('#inviteConfirm').value) {
+    gateMsg('#inviteMsg', 'Enter your name and matching passwords of at least 8 characters.', false);
+    return;
+  }
+  const button = $('#inviteBtn');
+  button.disabled = true;
+  try {
+    const data = await callFunction('auth-flow', {
+      action: 'accept_invite', token: $('#inviteToken').value,
+      fullName: $('#inviteName').value.trim(), password: password
+    });
+    await finishPublicFlow(data.message || 'Your admin account is ready. Please sign in.');
+  } catch (e) {
+    gateMsg('#inviteMsg', (e && e.message) || 'Could not set up the account.', false);
+  } finally {
+    button.disabled = false;
+  }
+};
+$('#logout').onclick = async () => {
+  denyMode = false;
+  clearTimeout(idleTimer);
+  if (authUnsub) { try { authUnsub(); } catch (e) {} authUnsub = null; }
+  if (sb && liveChannel) { try { sb.removeChannel(liveChannel); } catch (e) {} liveChannel = null; }
+  if (sb) await sb.auth.signOut();
+  showGate('login');
+};
+
+async function enter(user) {
+  /* No admin UI, no section markup and no table data exist in the DOM before
+     this role check passes: the app wrapper starts hidden. */
+  const { data: p, error } = await sb.from('profiles').select('role,full_name,is_active').eq('id', user.id).maybeSingle();
+  if (error) {
+    deny('Could not verify your access right now. Please try again later.');
+    return;
+  }
+  if (!p || p.role !== 'admin') {
+    deny('Only the three owner accounts can use this portal.');
+    return;
+  }
+  if (p.is_active === false) {
+    deny('This account is disabled. Contact the owner.');
+    return;
+  }
+  currentUser = user;
+  currentRole = p.role || null;
+  denyMode = false;
+  isOwner = false;
+  try {
+    const { data: ar } = await sb.from('admin_roles').select('kind').eq('user_id', user.id).maybeSingle();
+    isOwner = Boolean(ar && ar.kind === 'owner');
+  } catch (e) {}
+  document.querySelectorAll('[data-owner-only]').forEach(el => el.classList.toggle('hidden', !isOwner));
+  $('#gate').classList.add('hidden');
+  $('#app').classList.remove('hidden');
+  $('#who').textContent = user.email;
+  clearTimeout(idleTimer);
+  idleTimer = setTimeout(expire, IDLE_MS);
+  await loadAll(); go('overview'); subscribe();
+}
+
+/* ---------- data ---------- */
+async function loadAll() {
+  const q = [
+    sb.from('orders').select('*, order_items(*)').order('created_at', { ascending: false }).limit(500),
+    sb.from('menu_items').select('*').order('name'),
+    sb.from('categories').select('*').order('sort_order'),
+    sb.from('reservations').select('*').order('created_at', { ascending: false }),
+    sb.from('contact_messages').select('*').order('created_at', { ascending: false }),
+    sb.from('coupons').select('*').order('created_at', { ascending: false }),
+    sb.from('audit_log').select('*').order('created_at', { ascending: false }).limit(200),
+    sb.from('owner_contacts').select('*').order('created_at'),
+    sb.from('profiles').select('id,full_name,role').order('full_name').limit(200),
+    sb.from('admin_activity_log').select('*').order('created_at', { ascending: false }).limit(500),
+    sb.from('customer_feedback').select('*').order('created_at', { ascending: false }).limit(500),
+    sb.from('newsletter_subscribers').select('id,email,created_at').order('created_at', { ascending: false }).limit(5000),
+    isOwner
+      ? callFunction('admin-actions', { action: 'list_admins' })
+          .then(d => ({ data: d.admins || [], error: null }))
+          .catch(e => ({ data: [], error: e }))
+      : Promise.resolve({ data: [], error: null })
+  ];
+  const [o, m, c, r, g, cp, al, oc, pr, aa, fb, ns, ad] = await Promise.all(q);
+  [o, m, c, r, g, cp, al, oc, pr, aa, fb, ns, ad].forEach(x => { if (x.error) toast(x.error.message, true); });
+  S.orders = o.data || []; S.items = m.data || []; S.cats = c.data || [];
+  S.res = r.data || []; S.msgs = g.data || []; S.coupons = cp.data || [];
+  S.audit = al.data || []; S.owners = oc.data || []; S.profiles = pr.data || [];
+  S.activity = aa.data || []; S.feedback = fb.data || []; S.subscribers = ns.data || []; S.admins = ad.data || [];
+  badges();
+}
+async function refreshOrders() {
+  const { data, error } = await sb.from('orders').select('*, order_items(*)').order('created_at', { ascending: false }).limit(500);
+  if (error) { toast(error.message, true); return; }
+  S.orders = data || []; badges(); render();
+}
+async function refreshReservations() {
+  const { data, error } = await sb.from('reservations').select('*').order('created_at', { ascending: false });
+  if (error) { toast(error.message, true); return; }
+  S.res = data || []; badges(); render();
+}
+function subscribe() {
+  if (liveChannel) { try { sb.removeChannel(liveChannel); } catch (e) {} }
+  liveChannel = sb.channel('owner-portal-live')
+    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'orders' }, p => {
+      toast('New order ' + (p.new.order_no || '')); beep(); refreshOrders();
+    })
+    .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'orders' }, p => {
+      toast('Order ' + (p.new.order_no || '') + ' → ' + label(p.new.status));
+      refreshOrders();
+    });
+  liveChannel.on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'reservations' }, p => {
+    toast('New reservation from ' + (p.new.name || 'a guest')); beep(); refreshReservations();
+  });
+  // If the owner disables or removes this partner while the tab is open, leave
+  // the portal immediately instead of waiting for the next page refresh.
+  if (currentUser && currentUser.id) {
+    liveChannel.on('postgres_changes', {
+      event: 'UPDATE', schema: 'public', table: 'profiles', filter: `id=eq.${currentUser.id}`
+    }, p => {
+      const n = p.new || {};
+      if (n.is_active === false || (n.role && n.role !== 'admin')) {
+        deny('This account is disabled. Contact the owner.');
+      }
+    });
+  }
+  liveChannel.subscribe();
+}
+function badges() {
+  const set = (id, n) => { const e = $(id); if (!e) return; e.textContent = n; e.classList.toggle('hidden', !n); };
+  set('#bOrders', S.orders.filter(o => o.status === 'pending').length);
+  set('#bRes', S.res.filter(r => r.status === 'pending').length);
+  set('#bMsg', S.msgs.filter(m => !m.is_read).length);
+}
+
+/* ---------- navigation ---------- */
+const VIEWS = ['overview','orders','reports','menu','categories','reservations','messages','coupons','owners','admins','activity','feedback','subscribers','security'];
+const RENDERERS = {
+  overview: rOverview, orders: rOrders, reports: rReports, menu: rMenu, categories: rCats,
+  reservations: rRes, messages: rMsgs, coupons: rCoupons, owners: rOwners, admins: rAdmins,
+  activity: rActivity, feedback: rFeedback, subscribers: rSubscribers, security: rSecurity
+};
+document.querySelectorAll('.nav').forEach(b => b.onclick = () => go(b.dataset.view));
+function go(v) {
+  if (v === 'admins' && !isOwner) v = 'overview';
+  view = VIEWS.indexOf(v) === -1 ? 'overview' : v;
+  document.querySelectorAll('.nav').forEach(b => b.classList.toggle('active', b.dataset.view === view));
+  VIEWS.forEach(n => $('#v-' + n).classList.toggle('hidden', n !== view));
+  render();
+}
+function render() { RENDERERS[view](); }
+
+/* ---------- overview ---------- */
+function rOverview() {
+  const todayKey = dateKey(new Date());
+  const live = liveOrders(S.orders);
+  const unavailable = S.items.filter(i => !i.is_available);
+  const todays = live.filter(o => orderKey(o) === todayKey);
+  const wkStart = DT.karachiWeekStartKey(new Date()), wkEnd = DT.addDaysToKey(wkStart, 7);
+  const week = live.filter(o => { const k = orderKey(o); return k >= wkStart && k < wkEnd; });
+  const mk = monthKey(todayKey), yk = yearKey(todayKey);
+  const month = live.filter(o => monthKey(orderKey(o)) === mk);
+  const year = live.filter(o => yearKey(orderKey(o)) === yk);
+  $('#v-overview').innerHTML = `
+    <div class="top"><h2>Overview</h2>
+      <div class="actions">
+        <input id="reportDate" type="date" value="${todayKey}" title="Daily report date" aria-label="Daily report date" style="width:auto;min-width:165px">
+        <button class="btn sm" id="printDaily">Print daily report</button>
+        <button class="btn sm" onclick="go('reports')">Open reports</button>
+        <button class="btn sm" id="reload">Refresh</button>
+      </div>
+    </div>
+    ${unavailable.length ? `<div class="photo-banner"><b>${unavailable.length} dish${unavailable.length === 1 ? '' : 'es'} unavailable:</b> ${esc(unavailable.slice(0, 6).map(i => i.name).join(', '))}${unavailable.length > 6 ? '…' : ''} <button class="btn sm" style="margin-left:8px" onclick="go('menu')">Review menu</button></div>` : ''}
+    <div class="grid4">
+      <div class="stat"><small>Today's revenue</small><b>${money(sumOrders(todays))}</b></div>
+      <div class="stat"><small>This week's revenue</small><b>${money(sumOrders(week))}</b></div>
+      <div class="stat"><small>This month's revenue</small><b>${money(sumOrders(month))}</b></div>
+      <div class="stat"><small>This year's revenue</small><b>${money(sumOrders(year))}</b></div>
+    </div>
+    <div class="grid4">
+      <div class="stat"><small>Today's orders</small><b>${todays.length}</b></div>
+      <div class="stat"><small>Pending orders</small><b>${S.orders.filter(o => o.status === 'pending').length}</b></div>
+      <div class="stat"><small>New reservations</small><b>${S.res.filter(r => r.status === 'pending').length}</b></div>
+      <div class="stat"><small>Avg order value this month</small><b>${money(summarizeOrders(month).aov)}</b></div>
+    </div>
+    <div class="grid2">
+      <div class="box"><h3>Sales, last 14 days</h3><div class="chartwrap"><canvas id="cSales"></canvas></div></div>
+      <div class="box"><h3>Orders by status</h3><div class="chartwrap"><canvas id="cStatus"></canvas></div></div>
+    </div>
+    <div class="box"><h3>Recent orders</h3>${ordersTable(S.orders.slice(0, 8), false)}</div>`;
+  $('#reload').onclick = async () => { await loadAll(); render(); toast('Refreshed'); };
+  $('#printDaily').onclick = () => printDailyReport($('#reportDate').value);
+
+  const days = [...Array(14)].map((_, i) => DT.addDaysToKey(todayKey, i - 13));
+  const totals = days.map(k => sumOrders(live.filter(o => orderKey(o) === k)));
+  const counts = STATUSES.map(s => S.orders.filter(o => o.status === s).length);
+  Object.values(charts).forEach(c => { try { c.destroy(); } catch (e) {} });
+  charts = {};
+  if (window.Chart && $('#cSales') && $('#cStatus')) {
+    const grid = { color: 'rgba(255,255,255,.06)' }, tick = { color: '#9a968c' };
+    charts.s = new Chart($('#cSales'), { type: 'line', data: { labels: days.map(k => DT.formatDateKey(k, 'short')), datasets: [{ data: totals, borderColor: '#C9A24D', backgroundColor: 'rgba(201,162,77,.15)', fill: true, tension: .35 }] }, options: { maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { grid, ticks: tick }, y: { grid, ticks: tick, beginAtZero: true } } } });
+    charts.t = new Chart($('#cStatus'), { type: 'doughnut', data: { labels: STATUSES.map(label), datasets: [{ data: counts, backgroundColor: ['#C9A24D','#4f8cff','#e8a33d','#25D366','#8e6cf0','#2f9e6a','#e5534b'], borderWidth: 0 }] }, options: { maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { color: '#9a968c', boxWidth: 12 } } } } });
+  }
+}
+function wireEarnings() {
+  document.querySelectorAll('[data-earnings-period]').forEach(btn => {
+    btn.onclick = () => {
+      S.earningsPeriod = btn.dataset.earningsPeriod;
+      S.earningsRange = null;
+      if ($('#fromDate')) $('#fromDate').value = '';
+      if ($('#toDate')) $('#toDate').value = '';
+      renderEarnings();
+    };
+  });
+  const apply = $('#applyRange');
+  if (apply) apply.onclick = () => {
+    const from = $('#fromDate').value, to = $('#toDate').value;
+    if (!from || !to || from > to) return toast('Choose a valid From/To date range.', true);
+    S.earningsRange = { from, to };
+    S.earningsPeriod = 'custom';
+    renderEarnings();
+  };
+  const clear = $('#clearRange');
+  if (clear) clear.onclick = () => {
+    S.earningsRange = null;
+    S.earningsPeriod = 'daily';
+    if ($('#fromDate')) $('#fromDate').value = '';
+    if ($('#toDate')) $('#toDate').value = '';
+    renderEarnings();
+  };
+}
+function renderEarnings() {
+  if (!$('#earningsSummary') || !$('#cEarnings')) return;
+  const data = earningsData();
+  const allOrders = data.buckets.reduce((a, b) => a.concat(b.orders), []);
+  const sum = summarizeOrders(allOrders);
+  $('#earningsSummary').innerHTML = `
+    <div class="stat"><small>Period</small><b style="font-size:18px">${esc(data.label)}</b></div>
+    <div class="stat"><small>Orders</small><b>${sum.count}</b></div>
+    <div class="stat"><small>Revenue</small><b>${money(sum.revenue)}</b></div>
+    <div class="stat"><small>Avg order value</small><b>${money(sum.aov)}</b></div>`;
+  document.querySelectorAll('[data-earnings-period]').forEach(b => b.classList.toggle('active', b.dataset.earningsPeriod === S.earningsPeriod));
+  const empty = $('#earningsEmpty');
+  if (empty) { empty.textContent = 'No orders in this period yet.'; empty.classList.toggle('hidden', sum.count > 0); }
+  const note = $('#earningsNote');
+  if (note) note.textContent = `${data.note} Cancelled orders are excluded.${sum.count ? '' : ' No orders in this period yet.'}`;
+  const badge = $('#reportPeriodBadge');
+  if (badge) badge.textContent = data.label;
+  if ($('#topDishes')) renderReportDetails();
+  if (charts.e) { try { charts.e.destroy(); } catch (e) {} delete charts.e; }
+  if (!window.Chart) {
+    $('#cEarnings').style.display = 'none';
+    if (empty) { empty.textContent = 'Chart.js is not loaded.'; empty.classList.remove('hidden'); }
+    return;
+  }
+  $('#cEarnings').style.display = '';
+  const values = data.buckets.map(b => sumOrders(b.orders));
+  const counts = data.buckets.map(b => liveOrders(b.orders).length);
+  charts.e = new Chart($('#cEarnings'), {
+    type: 'bar',
+    data: {
+      labels: data.buckets.map(b => b.label),
+      datasets: [{ label: 'Revenue', data: values, backgroundColor: 'rgba(201,162,77,.55)', borderColor: '#C9A24D', borderWidth: 1, borderRadius: 4 }]
+    },
+    options: {
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: { callbacks: { label: ctx => `${money(values[ctx.dataIndex])} · ${counts[ctx.dataIndex]} order(s)` } }
+      },
+      scales: {
+        x: { grid: { color: 'rgba(255,255,255,.04)' }, ticks: { color: '#9a968c', maxRotation: 0, autoSkip: true } },
+        y: { beginAtZero: true, grid: { color: 'rgba(255,255,255,.06)' }, ticks: { color: '#9a968c', callback: v => 'Rs.' + v } }
+      }
+    }
+  });
+}
+
+/* ---------- reports ---------- */
+function rReports() {
+  Object.values(charts).forEach(c => { try { c.destroy(); } catch (e) {} });
+  charts = {};
+  $('#v-reports').innerHTML = `
+    <div class="top"><h2>Reports</h2>
+      <div class="actions">
+        <button class="btn sm" id="exportReport">Export CSV</button>
+        <button class="btn sm" id="printPeriod">Print period report</button>
+        <button class="btn sm" id="reportReload">Refresh data</button>
+      </div>
+    </div>
+    <div class="box" style="margin-bottom:20px">
+      <div class="top" style="margin-bottom:12px"><h3>Earnings <span class="pill" id="reportPeriodBadge">${esc(S.earningsPeriod === 'custom' && S.earningsRange ? DT.formatDateKey(S.earningsRange.from) + ' → ' + DT.formatDateKey(S.earningsRange.to) : label(S.earningsPeriod))}</span></h3>
+        <div class="actions">${['daily', 'weekly', 'monthly', 'yearly'].map(p => `<button class="btn sm ${S.earningsPeriod === p ? 'active' : ''}" data-earnings-period="${p}">${label(p)}</button>`).join('')}</div>
+      </div>
+      <div class="tools">
+        <span style="color:var(--muted);font-size:13px">From</span>
+        <input id="fromDate" type="date" value="${esc(S.earningsRange ? S.earningsRange.from : '')}" title="Range start">
+        <span style="color:var(--muted);font-size:13px">To</span>
+        <input id="toDate" type="date" value="${esc(S.earningsRange ? S.earningsRange.to : '')}" title="Range end">
+        <button class="btn sm" id="applyRange">Apply range</button>
+        <button class="btn sm" id="clearRange">Clear</button>
+      </div>
+      <div class="grid4" id="earningsSummary"></div>
+      <div class="chartwrap"><canvas id="cEarnings"></canvas><div id="earningsEmpty" class="empty hidden" style="position:absolute;inset:0;background:var(--panel);display:grid;place-items:center">No orders in this period yet.</div></div>
+      <p class="note" id="earningsNote" style="margin-top:12px"></p>
+    </div>
+    <div class="grid-eq">
+      <div class="box">
+        <div class="top" style="margin-bottom:12px"><h3>Top selling dishes</h3><span class="pill">Top 10</span></div>
+        <div id="topDishes"></div>
+      </div>
+      <div class="box">
+        <div class="top" style="margin-bottom:12px"><h3>Customers</h3><span class="pill" id="customerCount">0</span></div>
+        <div id="customers"></div>
+      </div>
+    </div>
+    <div class="box"><h3>Period report</h3><p class="note" style="margin:8px 0 14px">Print the selected period as a clean report with status counts and every order in that period.</p><button class="btn sm" data-act="print-period">Print period report</button></div>`;
+  wireEarnings();
+  $('#exportReport').onclick = () => {
+    const data = earningsData();
+    const rows = [['Date', 'Orders', 'Revenue']].concat(data.buckets.map(b => [b.key, liveOrders(b.orders).length, sumOrders(b.orders)]));
+    downloadCsv(rows, 'earnings-' + S.earningsPeriod + '.csv');
+    toast('Report exported');
+  };
+  $('#printPeriod').onclick = printPeriodReport;
+  $('#reportReload').onclick = async () => {
+    const btn = $('#reportReload');
+    btn.disabled = true; btn.textContent = 'Refreshing…';
+    await loadAll(); render(); toast('Refreshed');
+  };
+  renderEarnings();
+}
+function renderReportDetails() {
+  const data = earningsData();
+  const orders = data.buckets.reduce((a, b) => a.concat(b.orders), []);
+
+  const dishes = new Map();
+  orders.forEach(o => (o.order_items || []).forEach(i => {
+    const name = String(i.item_name || i.name || 'Unknown dish');
+    const key = name.toLowerCase();
+    const qty = Number(i.quantity) || 0;
+    const line = Number(i.line_total ?? (Number(i.unit_price) || 0) * qty) || 0;
+    const row = dishes.get(key) || { name, qty: 0, revenue: 0 };
+    row.qty += qty; row.revenue += line; dishes.set(key, row);
+  }));
+  const top = [...dishes.values()].sort((a, b) => b.qty - a.qty || b.revenue - a.revenue).slice(0, 10);
+  $('#topDishes').innerHTML = top.length ? top.map((d, i) => `
+    <div class="rank"><span class="rank-n">${i + 1}</span><div class="rank-main"><b>${esc(d.name)}</b><small>${d.qty} sold</small></div><b>${money(d.revenue)}</b></div>`).join('')
+    : '<div class="empty">No dishes sold in this period yet.</div>';
+
+  const customers = new Map();
+  orders.forEach(o => {
+    const phone = String(o.customer_phone || '').trim();
+    const key = phone.replace(/\D/g, '') || ('name:' + String(o.customer_name || '').toLowerCase());
+    const row = customers.get(key) || { name: String(o.customer_name || 'Customer'), phone: phone || '—', count: 0, spent: 0 };
+    if (String(o.customer_name || '').trim()) row.name = String(o.customer_name).trim();
+    row.count += 1; row.spent += Number(o.total) || 0; customers.set(key, row);
+  });
+  const best = [...customers.values()].sort((a, b) => b.spent - a.spent || b.count - a.count);
+  const countEl = $('#customerCount');
+  if (countEl) countEl.textContent = best.length;
+  $('#customers').innerHTML = best.length ? `<div class="tablewrap"><table><thead><tr><th>Customer</th><th>Phone</th><th>Orders</th><th>Spent</th></tr></thead><tbody>${best.map(c => `
+    <tr><td><b>${esc(c.name)}</b></td><td>${esc(c.phone)}</td><td>${c.count}</td><td>${money(c.spent)}</td></tr>`).join('')}</tbody></table></div>`
+    : '<div class="empty">No customers in this period yet.</div>';
+}
+
+/* ---------- orders ---------- */
+function ownerEmail(id) {
+  if (currentUser && id === currentUser.id) return currentUser.email || 'You';
+  const p = S.profiles.find(x => x.id === id);
+  return p ? (p.full_name || 'Owner') : 'Owner';
+}
+function orderItemsCell(o) {
+  const items = Array.isArray(o.order_items) ? o.order_items : [];
+  if (!items.length) return 'No item details saved';
+  const parts = items.slice(0, 2).map(i => (Number(i.quantity) || 0) + 'x ' + esc(String(i.item_name || i.name || 'Unknown dish')));
+  return parts.join(', ') + (items.length > 2 ? ' +' + (items.length - 2) + ' more' : '');
+}
+function ordersTable(list, full = true) {
+  if (!list.length) return '<div class="empty">No orders yet.</div>';
+  return `<div class="tablewrap"><table><thead><tr><th>Order</th><th>Customer</th><th>Items</th><th>Type</th><th>Total</th><th>Status</th><th>Handling</th><th>Time</th>${full ? '<th></th>' : ''}</tr></thead><tbody>${list.map(o => `
+    <tr><td><b>${esc(o.order_no)}</b></td><td>${esc(o.customer_name)}<br><small style="color:var(--muted)">${esc(o.customer_phone)}</small></td>
+    <td style="max-width:220px;overflow-wrap:anywhere"><small style="color:var(--muted);display:block;line-height:1.35">${orderItemsCell(o)}</small></td>
+    <td><span class="pill">${esc(label(o.order_type))}</span></td><td>${money(o.total)}</td>
+    <td><select data-act="ostatus" data-id="${o.id}">${STATUSES.map(s => `<option value="${s}" ${s === o.status ? 'selected' : ''}>${label(s)}</option>`).join('')}</select></td>
+    <td>${o.handled_by ? esc(ownerEmail(o.handled_by)) + '<br><small style="color:var(--muted)">' + agoLabel(o.handled_at) + '</small>' : '<button class="btn sm" data-act="accept" data-id="' + o.id + '">Accept</button>'}</td>
+    <td title="${esc(fullWhen(o.created_at))}">${when(o.created_at)}<br><small style="color:var(--muted)">${agoLabel(o.created_at)}</small></td>${full ? `<td><button class="btn sm" data-act="oview" data-id="${o.id}">View</button></td>` : ''}</tr>`).join('')}</tbody></table></div>`;
+}
+function rOrders() {
+  let list = S.orders;
+  if (S.ordFilter) list = list.filter(o => o.status === S.ordFilter);
+  if (S.ordSearch) { const q = S.ordSearch.toLowerCase(); list = list.filter(o => (o.order_no + o.customer_name + o.customer_phone).toLowerCase().includes(q)); }
+  $('#v-orders').innerHTML = `
+    <div class="top"><h2>Orders</h2><button class="btn sm" id="csv">Export CSV</button></div>
+    <div class="tools"><input id="oSearch" placeholder="Search order, name, phone" value="${esc(S.ordSearch)}">
+    <select id="oFilter"><option value="">All statuses</option>${STATUSES.map(s => `<option value="${s}" ${S.ordFilter === s ? 'selected' : ''}>${label(s)}</option>`).join('')}</select></div>
+    ${ordersTable(list)}`;
+  $('#oSearch').oninput = e => { S.ordSearch = e.target.value; const pos = e.target.selectionStart; rOrders(); const i = $('#oSearch'); i.focus(); i.setSelectionRange(pos, pos); };
+  $('#oFilter').onchange = e => { S.ordFilter = e.target.value; rOrders(); };
+  $('#csv').onclick = () => {
+    const rows = [['Order','Customer','Phone','Type','Total','Status','Handling','Date (Asia/Karachi)','Raw UTC']].concat(list.map(o => [o.order_no, o.customer_name, o.customer_phone, o.order_type, o.total, o.status, o.handled_by ? ownerEmail(o.handled_by) : '', DT.formatCsvDateTime(o.created_at), o.created_at]));
+    downloadCsv(rows, 'orders.csv');
+  };
+}
+async function orderModal(id) {
+  const o = S.orders.find(x => x.id === id); if (!o) return;
+  const wa = waPhone(o.customer_phone);
+  const { coupon, notes } = splitNotes(o);
+  let history = [];
+  if (sb) {
+    const { data, error } = await sb.from('order_status_history')
+      .select('status,created_at,changed_by').eq('order_id', id).order('created_at', { ascending: true });
+    if (!error) history = data || [];
+  }
+  if (!history.length) history = [{ status: o.status, created_at: o.created_at, changed_by: null }];
+  const actor = (h, i) => h.changed_by ? ownerEmail(h.changed_by) : (i === 0 ? 'Customer' : 'System');
+  const timeline = `<div style="margin:18px 0 6px;padding:12px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.02)">
+    <b style="color:var(--gold)">Status history</b>
+    <div style="margin-top:10px;display:grid;gap:8px">${history.map((h, i) => `
+      <div style="display:flex;gap:10px;align-items:baseline"><span class="pill">${esc(label(h.status))}</span>
+      <span style="color:var(--muted)">${esc(fullWhen(h.created_at))} &middot; ${esc(actor(h, i))}</span></div>`).join('')}</div>
+  </div>`;
+  openModal(`<h2 style="color:var(--gold)">${esc(o.order_no)}</h2>
+    <p style="color:var(--muted);margin:6px 0 14px">${fullWhen(o.created_at)} &middot; ${esc(label(o.order_type))} &middot; ${esc(label(o.payment_method))} &middot; ${esc(label(o.source))}</p>
+    <p><b>${esc(o.customer_name)}</b> &middot; ${esc(o.customer_phone)}</p>
+    ${o.address ? `<p style="margin-top:6px">Address: ${esc(o.address)}</p>` : ''}${notes ? `<p style="margin-top:6px">Notes: ${esc(notes)}</p>` : ''}
+    <div class="screen-only" style="margin-top:16px"><label>Order status</label>
+      <select data-act="ostatus-modal" data-id="${o.id}">${STATUSES.map(s => `<option value="${s}" ${s === o.status ? 'selected' : ''}>${label(s)}</option>`).join('')}</select></div>
+    ${timeline}
+    <div style="margin:16px 0">${(o.order_items || []).map(i => `<div class="line">${dishPhoto(i.image_url, i.item_name)}<div style="flex:1"><b>${esc(i.item_name)}</b><br><small style="color:var(--muted)">Unit ${money(i.unit_price)} &middot; Qty ${i.quantity}</small></div><b>${money(i.line_total)}</b></div>`).join('')}</div>
+    <p>Subtotal: ${money(o.subtotal)}<br>Delivery: ${money(o.delivery_fee)}<br>Discount: − ${money(o.discount)}${coupon ? ` <span class="pill">Coupon ${esc(coupon)}</span>` : ''}</p>
+    <h3 style="margin:8px 0 18px;color:var(--gold)">Total: ${money(o.total)}</h3>
+    <p>${o.handled_by ? 'Accepted by ' + esc(ownerEmail(o.handled_by)) + ' at ' + esc(fullWhen(o.handled_at)) : 'Not yet accepted by an owner.'}</p>
+    <div class="actions"><a class="btn green sm" target="_blank" rel="noopener" href="https://wa.me/${wa}?text=${encodeURIComponent('Hello ' + o.customer_name + ', your order ' + o.order_no + ' from AURELIA is ' + label(o.status).toLowerCase() + '.')}" style="text-decoration:none">Message on WhatsApp</a>
+    <button class="btn sm" data-act="print-receipt" data-id="${o.id}">Print receipt</button><button class="btn sm" data-act="close">Close</button></div>`);
+}
+
+/* ---------- menu ---------- */
+function rMenu() {
+  let list = S.items; const q = S.menuSearch.toLowerCase();
+  if (q) list = list.filter(i => String(i.name).toLowerCase().includes(q));
+  const cat = id => (S.cats.find(c => c.id === id) || {}).name || '-';
+  $('#v-menu').innerHTML = `
+    <div class="top"><h2>Menu</h2><button class="btn gold" data-act="mnew">+ Add dish</button></div>
+    <div class="tools"><input id="mSearch" placeholder="Search dishes" value="${esc(S.menuSearch)}"></div>
+    ${list.length ? `<div class="tablewrap"><table><thead><tr><th></th><th>Dish</th><th>Category</th><th>Price</th><th>Available</th><th></th></tr></thead><tbody>${list.map(i => `
+    <tr><td>${dishPhoto(i.image_url, i.name)}</td>
+    <td><b>${esc(i.name)}</b><br><small style="color:var(--muted)">${[i.is_veg ? 'Veg' : '', i.is_spicy ? 'Spicy' : '', i.is_halal ? 'Halal' : ''].filter(Boolean).join(' · ')}</small></td>
+    <td>${esc(cat(i.category_id))}</td><td>${money(i.price)}</td>
+    <td><input type="checkbox" class="switch" data-act="mavail" data-id="${i.id}" ${i.is_available ? 'checked' : ''}></td>
+    <td class="actions"><button class="btn sm" data-act="medit" data-id="${i.id}">Edit</button><button class="btn sm red" data-act="mdel" data-id="${i.id}">Delete</button></td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">No dishes found.</div>'}`;
+  $('#mSearch').oninput = e => { S.menuSearch = e.target.value; const pos = e.target.selectionStart; rMenu(); const i = $('#mSearch'); i.focus(); i.setSelectionRange(pos, pos); };
+}
+function menuModal(id) {
+  const i = S.items.find(x => x.id === id) || { is_available: true, is_halal: true };
+  openModal(`<h2 style="color:var(--gold)">${id ? 'Edit dish' : 'Add dish'}</h2>
+  <form id="mForm"><input type="hidden" name="id" value="${esc(id || '')}">
+    <label>Name</label><input name="name" required value="${esc(i.name)}">
+    <label>Description</label><textarea name="description" rows="3">${esc(i.description)}</textarea>
+    <div class="row2"><div><label>Category</label><select name="category_id">${S.cats.map(c => `<option value="${c.id}" ${c.id === i.category_id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div>
+    <div><label>Price (Rs.)</label><input name="price" type="number" min="0" step="1" required value="${esc(i.price)}"></div></div>
+    <div class="row2"><div><label>Calories</label><input name="calories" type="number" min="0" value="${esc(i.calories)}"></div>
+    <div><label>Prep time (min)</label><input name="prep_time_min" type="number" min="0" value="${esc(i.prep_time_min)}"></div></div>
+    <label>Dish photo URL (public https)</label><input name="image_url" id="imgUrl" value="${esc(i.image_url)}" placeholder="https://...">
+    <div id="imgBanner" class="photo-banner">No photo on this dish. Upload one or paste a public image URL; customers and WhatsApp then use the same photo.</div>
+    <label>or upload a photo (jpg, png, webp, max 5MB)</label><input type="file" id="imgFile" accept="image/jpeg,image/png,image/webp">
+    <div id="imgPreviewWrap" hidden><img id="imgPreview" class="photo-preview" alt="Photo preview for ${esc(i.name || 'this dish')}"></div>
+    <div class="checks">
+      <label><input type="checkbox" name="is_veg" ${i.is_veg ? 'checked' : ''}> Vegetarian</label>
+      <label><input type="checkbox" name="is_spicy" ${i.is_spicy ? 'checked' : ''}> Spicy</label>
+      <label><input type="checkbox" name="is_halal" ${i.is_halal ? 'checked' : ''}> Halal</label>
+      <label><input type="checkbox" name="is_featured" ${i.is_featured ? 'checked' : ''}> Featured</label>
+      <label><input type="checkbox" name="is_available" ${i.is_available ? 'checked' : ''}> Available</label></div>
+    <div class="actions" style="margin-top:20px"><button class="btn gold" type="submit">Save</button><button class="btn" type="button" data-act="close">Cancel</button></div>
+  </form>`);
+  const defaultBanner = 'No photo on this dish. Upload one or paste a public image URL; customers and WhatsApp then use the same photo.';
+  const syncPhoto = () => {
+    const url = String($('#imgUrl').value || '').trim();
+    const real = /^https?:\/\//i.test(url);
+    $('#imgBanner').textContent = defaultBanner;
+    $('#imgBanner').hidden = real;
+    $('#imgPreviewWrap').hidden = !real;
+    if (real) $('#imgPreview').src = url;
+  };
+  $('#imgPreview').addEventListener('error', () => {
+    $('#imgPreviewWrap').hidden = true;
+    $('#imgBanner').hidden = false;
+    $('#imgBanner').textContent = 'That image URL did not load. Check the link or upload a photo instead.';
+  });
+  $('#imgUrl').addEventListener('input', syncPhoto);
+  $('#imgUrl').addEventListener('change', syncPhoto);
+  syncPhoto();
+  $('#imgFile').onchange = async e => {
+    const f = e.target.files[0]; if (!f) return;
+    if (!['image/jpeg','image/png','image/webp'].includes(f.type)) return toast('Use jpg, png or webp images only', true);
+    if (f.size > 5 * 1024 * 1024) return toast('Image is larger than 5MB', true);
+    const path = Date.now() + '-' + f.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+    const { error } = await sb.storage.from('menu-images').upload(path, f, { contentType: f.type });
+    if (error) return toast('Upload failed: ' + error.message, true);
+    $('#imgUrl').value = sb.storage.from('menu-images').getPublicUrl(path).data.publicUrl;
+    syncPhoto();
+    toast('Photo uploaded');
+  };
+  $('#mForm').onsubmit = async e => {
+    e.preventDefault();
+    const f = new FormData(e.target), num = k => f.get(k) === '' ? null : Number(f.get(k));
+    const row = { name: String(f.get('name')).trim(), description: String(f.get('description') || '').trim() || null, category_id: f.get('category_id') || null,
+      price: Number(f.get('price')), calories: num('calories'), prep_time_min: num('prep_time_min'), image_url: String(f.get('image_url') || '').trim() || null,
+      is_veg: f.has('is_veg'), is_spicy: f.has('is_spicy'), is_halal: f.has('is_halal'), is_featured: f.has('is_featured'), is_available: f.has('is_available') };
+    let res;
+    if (f.get('id')) res = await sb.from('menu_items').update(row).eq('id', f.get('id'));
+    else { row.slug = slugify(row.name) + '-' + Math.random().toString(36).slice(2, 6); res = await sb.from('menu_items').insert(row); }
+    if (res.error) return toast(res.error.message, true);
+    closeModal(); toast('Dish saved');
+    const { data } = await sb.from('menu_items').select('*').order('name'); S.items = data || []; render();
+  };
+}
+
+/* ---------- categories ---------- */
+function rCats() {
+  const list = sortedCats();
+  $('#v-categories').innerHTML = `
+    <div class="top"><h2>Categories</h2><button class="btn gold" data-act="newcat">+ Add category</button></div>
+    <p class="note">Order controls the tab order on menu.html. Hidden categories are not shown to customers.</p>
+    ${list.length ? `<div class="tablewrap"><table><thead><tr><th>Order</th><th>Name</th><th>Slug</th><th>Visible</th><th></th></tr></thead><tbody>${list.map((c, i) => `
+    <tr><td class="actions"><button class="btn sm" data-act="movecat" data-dir="-1" data-id="${c.id}" ${i === 0 ? 'disabled' : ''}>↑</button><button class="btn sm" data-act="movecat" data-dir="1" data-id="${c.id}" ${i === list.length - 1 ? 'disabled' : ''}>↓</button></td>
+    <td><b>${esc(c.name)}</b></td><td>${esc(c.slug || '—')}</td>
+    <td><input type="checkbox" class="switch" data-act="catvisible" data-id="${c.id}" ${c.is_active ? 'checked' : ''}></td>
+    <td><button class="btn sm" data-act="editcat" data-id="${c.id}">Edit</button></td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">No categories yet.</div>'}`;
+}
+function catModal(id) {
+  const c = S.cats.find(x => x.id === id) || { is_active: true };
+  openModal(`<h2 style="color:var(--gold)">${id ? 'Edit category' : 'Add category'}</h2>
+  <form id="catForm">
+    <label>Name</label><input name="name" required value="${esc(c.name)}">
+    <label>Slug</label><input name="slug" value="${esc(c.slug)}" placeholder="auto-generated if blank">
+    <label>Image URL (optional)</label><input name="image_url" value="${esc(c.image_url)}">
+    <div class="checks" style="margin-top:18px"><label><input type="checkbox" name="is_active" ${c.is_active ? 'checked' : ''}> Visible on the website</label></div>
+    <div class="actions" style="margin-top:20px"><button class="btn gold" type="submit">Save</button><button class="btn" type="button" data-act="close">Cancel</button></div>
+  </form>`);
+  $('#catForm').onsubmit = async e => {
+    e.preventDefault();
+    const f = new FormData(e.target);
+    const row = {
+      name: String(f.get('name')).trim(),
+      slug: String(f.get('slug') || '').trim() || slugify(String(f.get('name'))),
+      image_url: String(f.get('image_url') || '').trim() || null,
+      is_active: f.has('is_active')
+    };
+    let res;
+    if (id) res = await sb.from('categories').update(row).eq('id', id);
+    else { row.sort_order = S.cats.length + 1; res = await sb.from('categories').insert(row); }
+    if (res.error) return toast(res.error.message, true);
+    closeModal(); toast('Category saved');
+    const { data } = await sb.from('categories').select('*').order('sort_order'); S.cats = data || []; render();
+  };
+}
+async function moveCat(id, dir) {
+  const list = sortedCats();
+  const i = list.findIndex(c => c.id === id), j = i + Number(dir);
+  if (i < 0 || j < 0 || j >= list.length) return;
+  [list[i], list[j]] = [list[j], list[i]];
+  for (let k = 0; k < list.length; k += 1) {
+    if (Number(list[k].sort_order) !== k + 1) {
+      const { error } = await sb.from('categories').update({ sort_order: k + 1 }).eq('id', list[k].id);
+      if (error) return toast(error.message, true);
+    }
+  }
+  const { data } = await sb.from('categories').select('*').order('sort_order'); S.cats = data || []; render();
+}
+
+/* ---------- reservations / messages / coupons ---------- */
+function rRes() {
+  $('#v-reservations').innerHTML = `<div class="top"><h2>Reservations</h2></div>` + (S.res.length ? `<div class="tablewrap"><table><thead><tr><th>Guest</th><th>Date</th><th>Time</th><th>Guests</th><th>Notes</th><th>Status</th><th></th></tr></thead><tbody>${S.res.map(r => `
+    <tr><td><b>${esc(r.name)}</b><br><small style="color:var(--muted)">${esc(r.phone)}</small></td><td>${esc(DT.formatReservationDate(r.reservation_date))}</td><td>${esc(DT.formatReservationTime(r.reservation_time))}</td><td>${r.guests}</td><td>${esc(r.notes)}</td>
+    <td>${RES_ACTIONS.map(([s, text]) => `<button class="btn sm${s === 'confirmed' ? ' green' : s === 'cancelled' ? ' red' : ''}" data-act="rset" data-id="${r.id}" data-status="${s}" ${s === r.status ? 'disabled' : ''}>${text}</button>`).join(' ')}</td>
+    <td><a class="btn sm" style="text-decoration:none" href="tel:${esc(String(r.phone || '').replace(/[^\d+]/g, ''))}">Call</a> <a class="btn green sm" target="_blank" rel="noopener" style="text-decoration:none" href="https://wa.me/${waPhone(r.phone)}">WhatsApp</a></td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">No reservations yet.</div>');
+}
+function rMsgs() {
+  $('#v-messages').innerHTML = `<div class="top"><h2>Messages</h2></div>` + (S.msgs.length ? S.msgs.map(m => `
+    <div class="msgcard ${m.is_read ? '' : 'unread'}"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><b>${esc(m.name)} ${m.subject ? '· ' + esc(m.subject) : ''}</b><small style="color:var(--muted)" title="${esc(fullWhen(m.created_at))}">${agoLabel(m.created_at)}</small></div>
+    <p style="margin:8px 0;white-space:pre-wrap">${esc(m.message)}</p><small style="color:var(--muted)">${esc(m.email)} ${esc(m.phone)}</small>
+    <div class="actions" style="margin-top:10px">${m.is_read ? '' : `<button class="btn sm" data-act="mread" data-id="${m.id}">Mark read</button>`}
+    ${m.phone ? `<a class="btn green sm" target="_blank" rel="noopener" style="text-decoration:none" href="https://wa.me/${waPhone(m.phone)}">WhatsApp</a>` : ''}
+    <button class="btn sm red" data-act="mdelmsg" data-id="${m.id}">Delete</button></div></div>`).join('') : '<div class="empty">No messages yet.</div>');
+}
+function rCoupons() {
+  $('#v-coupons').innerHTML = `<div class="top"><h2>Coupons</h2><button class="btn gold" data-act="newcoupon">+ New coupon</button></div>` + (S.coupons.length ? `<div class="tablewrap"><table><thead><tr><th>Code</th><th>Discount</th><th>Min order</th><th>Used</th><th>Expires</th><th>Active</th><th></th></tr></thead><tbody>${S.coupons.map(c => `
+    <tr><td><b>${esc(c.code)}</b></td><td>${c.discount_type === 'percent' ? Number(c.discount_value) + '%' : money(c.discount_value)}</td><td>${money(c.min_order)}</td><td>${c.used_count}${c.max_uses ? ' / ' + c.max_uses : ''}</td>
+    <td>${c.expires_at ? esc(fullWhen(c.expires_at)) : 'No expiry'}</td>
+    <td><input type="checkbox" class="switch" data-act="cactive" data-id="${c.id}" ${c.is_active ? 'checked' : ''}></td>
+    <td><button class="btn sm red" data-act="delcoupon" data-id="${c.id}">Delete</button></td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">No coupons.</div>');
+}
+function couponModal() {
+  openModal(`<h2 style="color:var(--gold)">New coupon</h2><form id="cForm">
+    <label>Code</label><input name="code" required placeholder="EID20">
+    <div class="row2"><div><label>Type</label><select name="discount_type"><option value="percent">Percent</option><option value="fixed">Fixed amount (Rs.)</option></select></div>
+    <div><label>Value</label><input name="discount_value" type="number" min="1" required></div></div>
+    <div class="row2"><div><label>Minimum order (Rs.)</label><input name="min_order" type="number" min="0" value="0"></div>
+    <div><label>Max uses (optional)</label><input name="max_uses" type="number" min="1"></div></div>
+    <label>Expires (Asia/Karachi time, optional)</label><input name="expires_at" type="datetime-local">
+    <div class="actions" style="margin-top:20px"><button class="btn gold" type="submit">Create</button><button class="btn" type="button" data-act="close">Cancel</button></div></form>`);
+  $('#cForm').onsubmit = async e => {
+    e.preventDefault(); const f = new FormData(e.target);
+    const expiresAt = DT.parseDateTimeInput(String(f.get('expires_at') || ''));
+    const { error } = await sb.from('coupons').insert({ code: String(f.get('code')).trim().toUpperCase(), discount_type: f.get('discount_type'), discount_value: Number(f.get('discount_value')), min_order: Number(f.get('min_order') || 0), max_uses: f.get('max_uses') ? Number(f.get('max_uses')) : null, expires_at: expiresAt });
+    if (error) return toast(error.message, true);
+    closeModal(); toast('Coupon created');
+    const { data } = await sb.from('coupons').select('*').order('created_at', { ascending: false }); S.coupons = data || []; render();
+  };
+}
+
+/* ---------- owners (admin-only data via RLS) ---------- */
+function rOwners() {
+  const rows = S.owners.map(o => {
+    const p = S.profiles.find(x => x.id === o.profile_id) || {};
+    const account = (currentUser && o.profile_id === currentUser.id)
+      ? (currentUser.email || 'You')
+      : (p.full_name || 'Owner');
+    return { ...o, account };
+  });
+  $('#v-owners').innerHTML = `
+    <div class="top"><h2>Owners</h2><span class="pill">${rows.length} / 3</span></div>
+    <p class="note">This page cannot create a fourth admin. To add or replace an owner, create the Auth user and run the promotion SQL in <code>docs/OWNERS.md</code>.</p>
+    ${rows.length ? `<div class="tablewrap"><table><thead><tr><th>Owner</th><th>Account</th><th>WhatsApp</th><th>Notify</th><th></th></tr></thead><tbody>${rows.map(o => `
+    <tr><td><b>${esc(o.display_name || 'Owner')}</b></td><td>${esc(o.account)}</td><td>${esc(o.whatsapp_number || '—')}</td>
+    <td><input type="checkbox" class="switch" data-act="ownernotify" data-id="${o.profile_id}" ${o.notify_whatsapp ? 'checked' : ''}></td>
+    <td><button class="btn sm" data-act="editowner" data-id="${o.profile_id}">Edit</button></td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">No owner contact rows yet. Add them with the SQL in docs/OWNERS.md.</div>'}`;
+}
+function ownerModal(id) {
+  const o = S.owners.find(x => x.profile_id === id) || {};
+  openModal(`<h2 style="color:var(--gold)">Edit owner</h2>
+  <form id="ownerForm">
+    <label>Display name</label><input name="display_name" required value="${esc(o.display_name)}">
+    <label>WhatsApp number (923XXXXXXXXX)</label><input name="whatsapp_number" required pattern="923[0-9]{9}" value="${esc(o.whatsapp_number)}">
+    <div class="checks" style="margin-top:18px"><label><input type="checkbox" name="notify_whatsapp" ${o.notify_whatsapp ? 'checked' : ''}> Send order notifications</label></div>
+    <div class="actions" style="margin-top:20px"><button class="btn gold" type="submit">Save</button><button class="btn" type="button" data-act="close">Cancel</button></div>
+  </form>`);
+  $('#ownerForm').onsubmit = async e => {
+    e.preventDefault(); const f = new FormData(e.target);
+    const phone = String(f.get('whatsapp_number')).trim();
+    if (!/^923\d{9}$/.test(phone)) return toast('Use the format 923XXXXXXXXX', true);
+    const { error } = await sb.from('owner_contacts').update({
+      display_name: String(f.get('display_name')).trim(),
+      whatsapp_number: phone,
+      notify_whatsapp: f.has('notify_whatsapp')
+    }).eq('profile_id', id);
+    if (error) return toast(error.message, true);
+    closeModal(); toast('Owner updated');
+    const { data } = await sb.from('owner_contacts').select('*').order('created_at'); S.owners = data || []; render();
+  };
+}
+
+/* ---------- admin accounts (owner only) ---------- */
+function rAdmins() {
+  if (!isOwner) { go('overview'); return; }
+  const norm = v => String(v || '').trim().toLowerCase();
+  const self = currentUser || null;
+  const selfId = self && self.id;
+  const selfEmail = norm(self && self.email);
+
+  const rows = Array.isArray(S.admins) ? S.admins.slice() : [];
+  let ownerFound = false;
+  for (const a of rows) {
+    if (!a) continue;
+    if ((selfId && a.user_id === selfId) || (selfEmail && norm(a.email) === selfEmail)) ownerFound = true;
+  }
+  if (self && !ownerFound) {
+    const p = (S.profiles || []).find(x => x.id === self.id) || {};
+    rows.unshift({
+      user_id: self.id,
+      email: self.email,
+      full_name: p.full_name || '',
+      kind: 'owner',
+      is_active: true,
+      created_at: self.created_at || p.created_at
+    });
+  }
+  rows.sort((a, b) => (a.kind === 'owner' ? -1 : b.kind === 'owner' ? 1 : 0));
+
+  const say = (el, text, isError) => {
+    if (!el) return;
+    el.textContent = text;
+    el.style.color = isError ? '#e57373' : 'var(--gold-text)';
+  };
+
+  $('#v-admins').innerHTML = `
+    <div class="top"><h2>Manage Admins</h2><span class="pill">${rows.length} / 3</span></div>
+    <p class="note">One owner and up to two partners. The signed-in owner is always shown here; partner passwords and invitation links are never shown.</p>
+    <div class="grid-eq">
+      <div class="box">
+        <h3>Invite a partner</h3>
+        <form id="inviteAdminForm" class="tools" style="margin:0">
+          <input id="inviteAdminEmail" type="email" placeholder="partner@example.com" required style="min-width:220px">
+          <button class="btn gold" type="submit">Send invitation</button>
+        </form>
+        <p class="note" id="inviteAdminMsg" style="margin:12px 0 0"></p>
+        <p class="note" style="margin:6px 0 0">Sends a one-time link by email. This needs the site's email provider configured; if it is not configured the form shows an error and nothing is sent.</p>
+      </div>
+      <div class="box">
+        <h3>Add partner</h3>
+        <form id="addPartnerForm" class="tools" style="margin:0">
+          <input id="addPartnerName" type="text" placeholder="Partner name" autocomplete="name" required style="min-width:150px">
+          <input id="addPartnerEmail" type="email" placeholder="partner@example.com" required style="min-width:220px">
+          <input id="addPartnerPassword" type="password" placeholder="Temporary password" autocomplete="new-password" minlength="8" required style="min-width:200px">
+          <button class="btn gold" type="submit">Add partner</button>
+        </form>
+        <p class="note" id="addPartnerMsg" style="margin:12px 0 0">Creates the account now, or promotes an existing customer account to partner and sets this password. No email is needed. Share the temporary password securely; it is not shown again.</p>
+      </div>
+    </div>
+    ${rows.length ? `<div class="tablewrap"><table><thead><tr><th>Account</th><th>Role</th><th>Added</th><th>Actions</th></tr></thead><tbody>${rows.map(a => {
+      const disabled = a.is_active === false;
+      const ownerRow = a.kind === 'owner' || (selfId && a.user_id === selfId) || (selfEmail && norm(a.email) === selfEmail);
+      const controls = ownerRow
+        ? '<span class="pill">Protected owner</span>'
+        : `<div class="tools" style="gap:6px"><button class="btn sm" data-act="partner-toggle" data-partner-action="${disabled ? 'enable_partner' : 'disable_partner'}" data-id="${esc(a.user_id)}" data-email="${esc(a.email || '')}">${disabled ? 'Enable' : 'Disable'}</button><button class="btn sm" data-act="partner-remove" data-id="${esc(a.user_id)}" data-email="${esc(a.email || '')}">Remove</button></div>`;
+      return `<tr><td>${esc(a.email || a.user_id)}${a.full_name ? `<br><small style="color:var(--muted)">${esc(a.full_name)}</small>` : ''}</td><td><span class="pill">${esc(label(a.kind))}</span>${disabled ? ' <span class="pill disabled">Disabled</span>' : ''}</td>
+      <td title="${esc(fullWhen(a.created_at))}">${agoLabel(a.created_at)}</td><td>${controls}</td></tr>`;
+    }).join('')}</tbody></table></div>` : '<div class="empty">No admin accounts found.</div>'}`;
+
+  $('#inviteAdminForm').onsubmit = async e => {
+    e.preventDefault();
+    const form = e.currentTarget;
+    const msg = $('#inviteAdminMsg');
+    const email = $('#inviteAdminEmail').value.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      say(msg, 'Enter a valid email address.', true);
+      return;
+    }
+    const button = form.querySelector('button[type="submit"]');
+    if (button) button.disabled = true;
+    say(msg, 'Sending…', false);
+    try {
+      const data = await callFunction('admin-actions', { action: 'invite', email });
+      if (!data || data.ok !== true) throw new Error((data && data.error) || 'The invitation was not sent.');
+      say(msg, data.message || 'Invitation sent.', false);
+      $('#inviteAdminEmail').value = '';
+      await loadAll();
+      render();
+    } catch (err) {
+      say(msg, (err && err.message) || 'Could not send the invitation.', true);
+    } finally {
+      if (button) button.disabled = false;
+    }
+  };
+
+  $('#addPartnerForm').onsubmit = async e => {
+    e.preventDefault();
+    const form = e.currentTarget;
+    const msg = $('#addPartnerMsg');
+    const name = $('#addPartnerName').value.trim();
+    const email = $('#addPartnerEmail').value.trim();
+    const password = $('#addPartnerPassword').value;
+    if (name.length < 2 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || password.length < 8) {
+      say(msg, 'Enter a name, a valid email, and a temporary password of at least 8 characters.', true);
+      return;
+    }
+    const button = form.querySelector('button[type="submit"]');
+    if (button) button.disabled = true;
+    say(msg, 'Creating…', false);
+    try {
+      const data = await callFunction('admin-actions', { action: 'add_partner', fullName: name, email, password });
+      if (!data || data.ok !== true) throw new Error((data && data.error) || 'The partner account was not created.');
+      say(msg, data.message || 'Partner account saved.', false);
+      form.reset();
+      await loadAll();
+      render();
+    } catch (err) {
+      say(msg, (err && err.message) || 'Could not add the partner.', true);
+    } finally {
+      if (button) button.disabled = false;
+    }
+  };
+}
+
+/* ---------- activity ---------- */
+function activityActionOptions() {
+  const actions = Array.from(new Set(S.activity.map(a => a.action))).sort();
+  return actions.map(a => `<option value="${esc(a)}" ${S.actFilter.action === a ? 'selected' : ''}>${esc(label(a))}</option>`).join('');
+}
+function rActivity() {
+  const f = S.actFilter;
+  const filtered = S.activity.filter(a => {
+    if (f.admin && String(a.actor_email || a.actor_id || '').toLowerCase().indexOf(f.admin.toLowerCase()) === -1) return false;
+    if (f.action && a.action !== f.action) return false;
+    const day = dateKey(a.created_at);
+    if (f.from && day < f.from) return false;
+    if (f.to && day > f.to) return false;
+    return true;
+  });
+  $('#v-activity').innerHTML = `
+    <div class="top"><h2>Activity Log</h2><span class="pill">${filtered.length} / ${S.activity.length} events</span></div>
+    <p class="note">Newest first. Read-only: log rows cannot be edited or deleted from this panel.</p>
+    <div class="filterbar">
+      <label>Admin<input id="actAdmin" type="text" placeholder="email or id" value="${esc(f.admin)}"></label>
+      <label>Action<select id="actAction"><option value="">All actions</option>${activityActionOptions()}</select></label>
+      <label>From<input id="actFrom" type="date" value="${esc(f.from)}"></label>
+      <label>To<input id="actTo" type="date" value="${esc(f.to)}"></label>
+      <button class="btn sm" data-act="act-apply">Apply</button>
+      <button class="btn sm" data-act="act-clear">Clear</button>
+    </div>
+    ${filtered.length ? `<div class="tablewrap"><table><thead><tr><th>When</th><th>Admin</th><th>Action</th><th>Item</th><th>Old value</th><th>New value</th></tr></thead><tbody>${filtered.map(a => `
+      <tr>
+        <td title="${esc(fullWhen(a.created_at))}">${agoLabel(a.created_at)}</td>
+        <td>${esc(a.actor_email || a.actor_id || 'System')}</td>
+        <td><span class="pill">${esc(label(a.action))}</span></td>
+        <td><code>${esc(a.target_type ? a.target_type + '/' + (a.target_id || '') : '—')}</code></td>
+        <td class="kv">${esc(a.old_value == null ? '—' : JSON.stringify(a.old_value))}</td>
+        <td class="kv">${esc(a.new_value == null ? '—' : JSON.stringify(a.new_value))}</td>
+      </tr>`).join('')}</tbody></table></div>` : '<div class="empty">No activity matches these filters.</div>'}`;
+}
+
+/* ---------- customer feedback ---------- */
+async function refreshFeedbackData() {
+  const [fb, aa] = await Promise.all([
+    sb.from('customer_feedback').select('*').order('created_at', { ascending: false }).limit(500),
+    sb.from('admin_activity_log').select('*').order('created_at', { ascending: false }).limit(500)
+  ]);
+  if (fb.error) toast(fb.error.message, true);
+  if (aa.error) toast(aa.error.message, true);
+  S.feedback = fb.data || [];
+  S.activity = aa.data || [];
+  badges();
+}
+
+function rFeedback() {
+  const all = Array.isArray(S.feedback) ? S.feedback : [];
+  const avg = all.length ? (all.reduce((sum, f) => sum + (Number(f.rating) || 0), 0) / all.length) : 0;
+  const note = isOwner
+    ? 'Newest first. Hide removes feedback from the public website but keeps it here. Delete permanently cannot be undone.'
+    : 'Newest first. Submitted from the public feedback form.';
+  $('#v-feedback').innerHTML = `
+    <div class="top"><h2>Customer Feedback</h2><span class="pill">${all.length} responses · ${avg ? avg.toFixed(2) : '0.00'} avg ★</span></div>
+    <p class="note">${esc(note)}</p>
+    ${all.length ? `<div class="grid2">${all.map(f => {
+      const hidden = f.visible === false;
+      const rating = Math.max(0, Math.min(5, Number(f.rating) || 0));
+      const hideLabel = hidden ? 'Show' : 'Hide';
+      const hideAction = hidden ? 'feedback_show' : 'feedback_hide';
+      return `
+      <div class="box" data-feedback-id="${esc(f.id)}">
+        <div class="top" style="margin-bottom:8px;gap:8px;flex-wrap:wrap">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+            <b>${esc(f.name)}</b>
+            ${hidden ? '<span class="pill" style="font-size:.72rem;padding:2px 8px">Hidden</span>' : ''}
+          </div>
+          <span class="stars">${'★'.repeat(rating)}${'☆'.repeat(5 - rating)}</span>
+        </div>
+        <p class="note" style="margin-bottom:8px">${esc(f.email || 'No email')} · ${esc(f.phone || 'No phone')} · ${esc(fullWhen(f.created_at))}</p>
+        <p style="line-height:1.6">${esc(f.comment)}</p>
+        ${isOwner ? `
+        <div class="tools" style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn sm" type="button" data-fb-action="${hideAction}" data-fb-id="${esc(f.id)}">${hideLabel}</button>
+          <button class="btn sm danger" type="button" data-fb-action="feedback_delete" data-fb-id="${esc(f.id)}">Delete permanently</button>
+        </div>` : ''}
+      </div>`;
+    }).join('')}</div>` : '<div class="empty">No feedback yet.</div>'}`;
+
+  if (isOwner) {
+    $('#v-feedback').querySelectorAll('[data-fb-action]').forEach(btn => {
+      btn.onclick = async () => {
+        const action = btn.getAttribute('data-fb-action');
+        const id = btn.getAttribute('data-fb-id');
+        if (!id) return;
+        if (action === 'feedback_delete') {
+          if (!confirm('Delete this feedback permanently? This cannot be undone.')) return;
+        }
+        btn.disabled = true;
+        try {
+          await callFunction('admin-actions', { action, id });
+          await refreshFeedbackData();
+          render();
+          toast(action === 'feedback_delete' ? 'Feedback deleted permanently.' : action === 'feedback_hide' ? 'Feedback hidden from the public website.' : 'Feedback visible on the public website.');
+        } catch (e) {
+          toast(e.message || 'Could not update feedback.', true);
+          btn.disabled = false;
+        }
+      };
+    });
+  }
+}
+
+/* ---------- newsletter subscribers (all admins, read-only) ---------- */
+function rSubscribers() {
+  const rows = Array.isArray(S.subscribers) ? S.subscribers : [];
+  $('#v-subscribers').innerHTML = `
+    <div class="top"><h2>Newsletter Subscribers</h2><span class="pill">${rows.length} emails</span></div>
+    <p class="note">Read-only list from the public newsletter form. Visitors can add an email, but cannot view, edit or delete this list.</p>
+    <div class="tools">
+      <button class="btn sm" id="copySubscribers" ${rows.length ? '' : 'disabled'}>Copy all emails</button>
+      <button class="btn sm" id="downloadSubscribers" ${rows.length ? '' : 'disabled'}>Download CSV</button>
+    </div>
+    ${rows.length ? `<div class="tablewrap"><table><thead><tr><th>Email</th><th>Subscribed at</th></tr></thead><tbody>${rows.map(r => `
+      <tr><td>${esc(r.email)}</td><td title="${esc(fullWhen(r.created_at))}">${esc(when(r.created_at))}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">No newsletter subscribers yet.</div>'}`;
+
+  $('#copySubscribers').onclick = async () => {
+    const text = rows.map(r => String(r.email || '')).filter(Boolean).join('\n');
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(text);
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta); ta.select();
+        const ok = document.execCommand('copy'); ta.remove();
+        if (!ok) throw new Error('Copy failed');
+      }
+      toast('Copied ' + rows.length + ' email addresses.');
+    } catch (e) {
+      toast('Could not copy emails. Try Download CSV instead.', true);
+    }
+  };
+  $('#downloadSubscribers').onclick = () => {
+    downloadCsv([['Email', 'Subscribed at'], ...rows.map(r => [r.email, fullWhen(r.created_at)])], 'newsletter-subscribers.csv');
+  };
+}
+
+/* ---------- account security ---------- */
+function rSecurity() {
+  $('#v-security').innerHTML = `
+    <div class="top"><h2>Change Password</h2><span class="pill">${esc(currentUser && currentUser.email ? currentUser.email : '')}</span></div>
+    <p class="note">You can change only your own password. The existing owner account is never modified by another admin.</p>
+    <div class="box" style="max-width:520px">
+      <form id="changePasswordForm">
+        <label>Current password</label><input name="currentPassword" type="password" autocomplete="current-password" required>
+        <label>New password</label><input name="newPassword" type="password" autocomplete="new-password" minlength="8" required>
+        <label>Confirm new password</label><input name="confirmPassword" type="password" autocomplete="new-password" minlength="8" required>
+        <div class="actions" style="margin-top:20px"><button class="btn gold" type="submit">Update password</button></div>
+        <p class="note" id="passwordMsg" style="margin:14px 0 0"></p>
+      </form>
+    </div>`;
+  $('#changePasswordForm').onsubmit = async e => {
+    e.preventDefault();
+    const f = new FormData(e.target);
+    const next = String(f.get('newPassword') || '');
+    const msg = $('#passwordMsg');
+    if (next !== String(f.get('confirmPassword') || '')) { msg.textContent = 'New passwords do not match.'; return; }
+    msg.textContent = 'Updating…';
+    try {
+      const data = await callFunction('admin-actions', {
+        action: 'change_password', currentPassword: f.get('currentPassword'), newPassword: next
+      });
+      msg.textContent = data.message || 'Password changed.';
+      e.target.reset();
+    } catch (err) {
+      msg.textContent = (err && err.message) || 'Could not change the password.';
+    }
+  };
+}
+
+/* ---------- delegated events ---------- */
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const act = b.dataset.act, id = b.dataset.id;
+  if ((act === 'partner-toggle' || act === 'partner-remove') && (!isOwner || !currentUser)) return;
+  if (act === 'partner-toggle') {
+    const partnerAction = b.dataset.partnerAction;
+    if (partnerAction !== 'enable_partner' && partnerAction !== 'disable_partner') return;
+    const email = b.dataset.email || 'this partner';
+    b.disabled = true;
+    try {
+      const data = await callFunction('admin-actions', { action: partnerAction, userId: id });
+      toast(data.message || (partnerAction === 'enable_partner' ? 'Partner enabled.' : 'Partner disabled.'));
+      await loadAll(); render();
+    } catch (err) {
+      toast((err && err.message) || 'Could not update this partner.', true);
+      b.disabled = false;
+    }
+    return;
+  }
+  if (act === 'partner-remove') {
+    const email = b.dataset.email || 'this partner';
+    if (!confirm(`Remove ${email} as a partner? Their login access will be revoked and this cannot be undone. Past orders and activity will be kept.`)) return;
+    b.disabled = true;
+    try {
+      const data = await callFunction('admin-actions', { action: 'remove_partner', userId: id });
+      toast(data.message || 'Partner removed.');
+      await loadAll(); render();
+    } catch (err) {
+      toast((err && err.message) || 'Could not remove this partner.', true);
+      b.disabled = false;
+    }
+    return;
+  }
+  if (act === 'close') closeModal();
+  else if (act === 'act-apply') {
+    S.actFilter = {
+      admin: ($('#actAdmin') || {}).value || '',
+      action: ($('#actAction') || {}).value || '',
+      from: ($('#actFrom') || {}).value || '',
+      to: ($('#actTo') || {}).value || ''
+    };
+    rActivity();
+  }
+  else if (act === 'act-clear') { S.actFilter = { admin: '', action: '', from: '', to: '' }; rActivity(); }
+  else if (act === 'oview') orderModal(id);
+  else if (act === 'print-receipt') printOrderReceipt(id);
+  else if (act === 'print-period') printPeriodReport();
+  else if (act === 'mnew') menuModal();
+  else if (act === 'medit') menuModal(id);
+  else if (act === 'newcat') catModal();
+  else if (act === 'editcat') catModal(id);
+  else if (act === 'movecat') moveCat(id, b.dataset.dir);
+  else if (act === 'newcoupon') couponModal();
+  else if (act === 'editowner') ownerModal(id);
+  else if (act === 'accept') {
+    if (!confirm('Accept this order? The other owners will see that you are handling it.')) return;
+    const { error } = await sb.from('orders')
+      .update({ handled_by: currentUser.id, handled_at: new Date().toISOString() })
+      .eq('id', id).is('handled_by', null);
+    if (error) return toast(error.message, true);
+    toast('Order accepted'); await refreshOrders();
+  }
+  else if (act === 'rset') {
+    const status = b.dataset.status;
+    const { error } = await sb.from('reservations').update({ status }).eq('id', id);
+    if (error) return toast(error.message, true);
+    toast('Reservation → ' + label(status)); await refreshReservations();
+  }
+  else if (act === 'mdel') {
+    if (!confirm('Delete this dish? This cannot be undone.')) return;
+    const { error } = await sb.from('menu_items').delete().eq('id', id);
+    if (error) return toast(error.message, true);
+    S.items = S.items.filter(i => i.id !== id); toast('Dish deleted'); render();
+  }
+  else if (act === 'delcoupon') {
+    if (!confirm('Delete this coupon?')) return;
+    const { error } = await sb.from('coupons').delete().eq('id', id);
+    if (error) return toast(error.message, true);
+    S.coupons = S.coupons.filter(c => c.id !== id); render();
+  }
+  else if (act === 'mread') {
+    const { error } = await sb.from('contact_messages').update({ is_read: true }).eq('id', id);
+    if (error) return toast(error.message, true);
+    const m = S.msgs.find(x => x.id === id); if (m) m.is_read = true; badges(); render();
+  }
+  else if (act === 'mdelmsg') {
+    if (!confirm('Delete this message?')) return;
+    const { error } = await sb.from('contact_messages').delete().eq('id', id);
+    if (error) return toast(error.message, true);
+    S.msgs = S.msgs.filter(m => m.id !== id); badges(); render();
+  }
+});
+document.addEventListener('change', async e => {
+  const el = e.target.closest('[data-act]'); if (!el) return;
+  const act = el.dataset.act, id = el.dataset.id;
+  const upd = async (table, patch, list) => {
+    let query = sb.from(table).update(patch);
+    query = table === 'owner_contacts' ? query.eq('profile_id', id) : query.eq('id', id);
+    const { error } = await query;
+    if (error) { toast(error.message, true); render(); return; }
+    const row = (S[list] || []).find(x => x.id === id || x.profile_id === id);
+    if (row) Object.assign(row, patch);
+    badges(); toast('Updated');
+  };
+  if (act === 'ostatus') upd('orders', { status: el.value }, 'orders');
+  else if (act === 'ostatus-modal') {
+    const { error } = await sb.from('orders').update({ status: el.value }).eq('id', id);
+    if (error) { toast(error.message, true); render(); return; }
+    toast('Order status → ' + label(el.value));
+    await refreshOrders();
+    orderModal(id);
+  }
+  else if (act === 'rstatus') upd('reservations', { status: el.value }, 'res');
+  else if (act === 'mavail') upd('menu_items', { is_available: el.checked }, 'items');
+  else if (act === 'cactive') upd('coupons', { is_active: el.checked }, 'coupons');
+  else if (act === 'catvisible') upd('categories', { is_active: el.checked }, 'cats');
+  else if (act === 'ownernotify') upd('owner_contacts', { notify_whatsapp: el.checked }, 'owners');
+});
+
+boot();
+</script>
+</body>
+</html>
