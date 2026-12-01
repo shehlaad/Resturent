@@ -1,0 +1,8 @@
+.env*
+.git
+*.bak
+*.sql
+*.md
+_archive
+supabase
+docs
