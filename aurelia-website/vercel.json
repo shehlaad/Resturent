@@ -3,8 +3,7 @@
   "framework": null,
   "buildCommand": null,
   "outputDirectory": ".",
-  "public": true,
-  "rewrites": [
+   "rewrites": [
     { "source": "/admin", "destination": "/owners-portal/index.html" }
   ],
   "headers": [
