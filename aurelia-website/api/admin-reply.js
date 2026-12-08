@@ -1,5 +1,6 @@
 const { select, insert, update, getAuthUser, isAdminUserId } = require('./_lib/supabase-admin');
-const { cleanText, isUuid, getClientIp, rateLimit, safeJsonBody } = require('./_lib/validate');
+const { cleanText, isUuid, getClientIp, rateLimit, safeJsonBody, clampInt } = require('./_lib/validate');
+const { translateToEnglish } = require('./_lib/provider');
 
 function send(res, status, body) {
   res.status(status);
@@ -19,11 +20,26 @@ async function requireAdmin(req) {
   return { user };
 }
 
+function mapConversation(row) {
+  return {
+    id: row.id,
+    customer_name: row.customer_name || null,
+    customer_contact: row.customer_contact || null,
+    detected_language: row.detected_language || null,
+    status: row.status,
+    human_takeover: row.human_takeover === true,
+    ai_enabled: row.ai_enabled !== false,
+    last_message_at: row.last_message_at || null,
+    created_at: row.created_at || null,
+    updated_at: row.updated_at || null
+  };
+}
+
 module.exports = async function handler(req, res) {
   if (req.method !== 'POST') return send(res, 405, { error: 'Method not allowed' });
   try {
     const ip = getClientIp(req);
-    const rl = rateLimit('adminreply:' + ip, 60, 60 * 1000);
+    const rl = rateLimit('adminreply:' + ip, 120, 60 * 1000);
     if (!rl.ok) return send(res, 429, { error: 'Too many requests.' });
 
     const admin = await requireAdmin(req);
@@ -31,6 +47,47 @@ module.exports = async function handler(req, res) {
 
     const body = safeJsonBody(req);
     const action = cleanText(body.action || 'reply', 40).toLowerCase();
+
+    if (action === 'list') {
+      const status = cleanText(body.status || '', 40).toLowerCase();
+      let q = 'select=id,customer_name,customer_contact,detected_language,status,human_takeover,ai_enabled,last_message_at,created_at,updated_at&order=last_message_at.desc&limit=200';
+      if (status && ['ai', 'waiting_human', 'human', 'resolved'].includes(status)) {
+        q = 'select=id,customer_name,customer_contact,detected_language,status,human_takeover,ai_enabled,last_message_at,created_at,updated_at&status=eq.' + encodeURIComponent(status) + '&order=last_message_at.desc&limit=200';
+      }
+      const rows = await select('chat_conversations', q);
+      const list = Array.isArray(rows) ? rows.map(mapConversation) : [];
+      // Sort waiting_human first, then human, then ai, then resolved; newest within.
+      const rank = { waiting_human: 0, human: 1, ai: 2, resolved: 3 };
+      list.sort((a, b) => {
+        const ra = rank[a.status] != null ? rank[a.status] : 9;
+        const rb = rank[b.status] != null ? rank[b.status] : 9;
+        if (ra !== rb) return ra - rb;
+        return String(b.last_message_at || b.created_at || '').localeCompare(String(a.last_message_at || a.created_at || ''));
+      });
+      return send(res, 200, { ok: true, conversations: list });
+    }
+
+    if (action === 'messages') {
+      const conversationId = cleanText(body.conversationId, 80);
+      if (!isUuid(conversationId)) return send(res, 400, { error: 'Invalid conversation id.' });
+      const convRows = await select('chat_conversations', 'select=*&id=eq.' + encodeURIComponent(conversationId) + '&limit=1');
+      const conv = Array.isArray(convRows) && convRows[0] ? convRows[0] : null;
+      if (!conv) return send(res, 404, { error: 'Conversation not found.' });
+      const limit = clampInt(body.limit, 1, 300, 200);
+      const rows = await select(
+        'chat_messages',
+        'select=id,conversation_id,sender_type,message_text,detected_language,created_at&conversation_id=eq.' + encodeURIComponent(conversationId) + '&order=created_at.asc&limit=' + limit
+      );
+      return send(res, 200, { ok: true, conversation: mapConversation(conv), messages: Array.isArray(rows) ? rows : [] });
+    }
+
+    if (action === 'translate') {
+      const text = cleanText(body.text, 4000);
+      if (!text) return send(res, 400, { error: 'Text is required.' });
+      const english = await translateToEnglish(text);
+      return send(res, 200, { ok: true, english: english || '' });
+    }
+
     const conversationId = cleanText(body.conversationId, 80);
     if (!isUuid(conversationId)) return send(res, 400, { error: 'Invalid conversation id.' });
 
@@ -92,6 +149,6 @@ module.exports = async function handler(req, res) {
     return send(res, 200, { ok: true, status: 'human', humanTakeover: true, aiEnabled: false });
   } catch (err) {
     console.error('[chatbot] /api/admin-reply error', err);
-    return send(res, 500, { error: 'Could not send admin reply.' });
+    return send(res, 500, { error: 'Could not complete admin chat action.' });
   }
 };

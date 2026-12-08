@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Aurelia — Chat Inbox</title>
+  <meta name="robots" content="noindex,nofollow">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root{--bg:#0f0f10;--bg2:#161618;--bg3:#1d1d20;--line:#2a2a2d;--gold:#c9a24d;--gold2:#e3c77a;--ivory:#f5f1e8;--muted:#b7b1a6;--red:#d46a6a;--green:#7fb08a;}
+    *{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--ivory);font-family:Inter,system-ui,-apple-system,sans-serif;}
+    a{color:var(--gold)}
+    .wrap{max-width:1400px;margin:0 auto;padding:24px}
+    .topbar{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;margin-bottom:20px;padding-bottom:18px;border-bottom:1px solid var(--line)}
+    .eyebrow{color:var(--gold);font-size:12px;letter-spacing:.18em;text-transform:uppercase;margin-bottom:6px}
+    h1,h2,h3{font-family:"Cormorant Garamond",Georgia,serif;margin:0;font-weight:600}
+    h1{font-size:42px;line-height:1}
+    .sub{color:var(--muted);margin-top:8px;font-size:14px}
+    .btn{background:transparent;color:var(--ivory);border:1px solid var(--line);padding:10px 14px;border-radius:10px;cursor:pointer;font:inherit}
+    .btn:hover{border-color:#444}
+    .btn.gold{background:var(--gold);color:#111;border-color:var(--gold);font-weight:600}
+    .btn.sm{padding:8px 10px;font-size:13px}
+    .btn:disabled{opacity:.6;cursor:not-allowed}
+    .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+    .card{background:var(--bg2);border:1px solid var(--line);border-radius:16px}
+    .gate{max-width:520px;margin:60px auto;padding:28px}
+    .gate p{color:var(--muted);line-height:1.7}
+    .layout{display:grid;grid-template-columns:minmax(280px,.9fr) minmax(0,1.7fr);gap:18px;align-items:start}
+    @media (max-width:980px){.layout{grid-template-columns:1fr} h1{font-size:34px}}
+    .panel-head{padding:16px 18px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:10px;align-items:center}
+    .panel-head h2{font-size:28px}
+    .list{max-height:72vh;overflow:auto}
+    .conv{display:block;width:100%;text-align:left;padding:14px 16px;border:none;border-bottom:1px solid var(--line);background:transparent;color:inherit;cursor:pointer}
+    .conv:hover{background:#1a1a1c}
+    .conv.active{background:rgba(201,162,77,.10)}
+    .conv-top{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+    .conv-name{font-weight:600;color:var(--ivory);display:block}
+    .conv-name.waiting{color:var(--gold2)}
+    .conv-meta{color:var(--muted);font-size:12px;margin-top:4px;display:block}
+    .pill{display:inline-block;padding:4px 9px;border-radius:999px;border:1px solid var(--line);font-size:11px;color:var(--muted);white-space:nowrap}
+    .pill.waiting{border-color:rgba(201,162,77,.45);color:var(--gold2);background:rgba(201,162,77,.08)}
+    .pill.human{border-color:#5a6a78;color:#c9d7e2}
+    .pill.ai{border-color:#3f5a46;color:#b8d7bf}
+    .pill.resolved{border-color:#444;color:#999}
+    .empty{padding:28px 18px;color:var(--muted)}
+    .detail{padding:18px}
+    .detail-top{display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;align-items:flex-start;margin-bottom:14px}
+    .detail-name{font-size:30px}
+    .detail-meta{color:var(--muted);font-size:13px;margin-top:4px}
+    .messages{height:50vh;overflow:auto;padding:12px;border:1px solid var(--line);border-radius:14px;background:#101011;margin-bottom:14px}
+    .msg{display:flex;margin-bottom:10px}
+    .msg.user{justify-content:flex-start}
+    .msg.admin,.msg.bot,.msg.system{justify-content:flex-end}
+    .bubble{max-width:82%;padding:10px 12px;border-radius:14px;border:1px solid var(--line);background:#202023}
+    .msg.user .bubble{background:#202023}
+    .msg.admin .bubble{background:rgba(201,162,77,.14);border-color:rgba(201,162,77,.35)}
+    .msg.bot .bubble{background:#1a2420;border-color:#2f4638}
+    .msg.system .bubble{background:rgba(122,30,43,.18);border-color:rgba(122,30,43,.35)}
+    .who{font-size:11px;color:var(--muted);margin-bottom:4px}
+    .text{white-space:pre-wrap;word-break:break-word;line-height:1.55;font-size:14px}
+    .time{font-size:11px;color:#8e8a82;margin-top:6px}
+    .original{margin-top:8px;padding-top:8px;border-top:1px dashed #3a3a3d;color:var(--muted);font-size:12px}
+    .original summary{cursor:pointer;color:var(--gold2)}
+    .compose{display:flex;gap:10px;align-items:flex-end}
+    textarea{flex:1;min-width:0;resize:vertical;background:#121213;color:var(--ivory);border:1px solid var(--line);border-radius:12px;padding:12px 14px;font:inherit;line-height:1.5}
+    textarea:focus{outline:none;border-color:#5a5038}
+    .status{font-size:13px;color:var(--muted);min-height:20px;margin-top:10px}
+    .status.err{color:var(--red)}
+    .filters{display:flex;gap:10px;flex-wrap:wrap;padding:14px 16px;border-bottom:1px solid var(--line)}
+    select,input{background:#121213;color:var(--ivory);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:inherit}
+    input{min-width:0;flex:1}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <div>
+        <div class="eyebrow">Aurelia Admin</div>
+        <h1>Chat Inbox</h1>
+        <div class="sub">Reply to customers, hand conversations back to AI, and resolve chats. Waiting-for-human conversations appear first.</div>
+      </div>
+      <div class="row">
+        <a class="btn sm" href="/owners-portal/">Owners Portal</a>
+        <button class="btn sm" id="refreshBtn" type="button">Refresh</button>
+        <button class="btn sm" id="logoutBtn" type="button" style="display:none">Sign out</button>
+      </div>
+    </div>
+
+    <div id="gate" class="card gate">
+      <h2 style="font-size:32px;margin-bottom:10px">Admin sign-in required</h2>
+      <p id="gateMsg">Checking your session…</p>
+      <div id="loginBox" style="display:none;margin-top:16px">
+        <div style="display:grid;gap:10px">
+          <input id="email" type="email" placeholder="Admin email" autocomplete="username">
+          <input id="password" type="password" placeholder="Password" autocomplete="current-password">
+          <button class="btn gold" id="loginBtn" type="button">Sign in</button>
+        </div>
+        <p style="margin-top:14px;font-size:13px">Use the same admin account as the Owners Portal. This page uses your session token only; chat data is loaded through API routes.</p>
+      </div>
+    </div>
+
+    <div id="app" style="display:none">
+      <div class="layout">
+        <div class="card">
+          <div class="panel-head">
+            <h2>Conversations</h2>
+            <span class="pill" id="countPill">0</span>
+          </div>
+          <div class="filters">
+            <input id="searchInput" type="search" placeholder="Search name/contact/language">
+            <select id="statusFilter">
+              <option value="">All statuses</option>
+              <option value="waiting_human">Waiting for human</option>
+              <option value="human">Human active</option>
+              <option value="ai">AI active</option>
+              <option value="resolved">Resolved</option>
+            </select>
+          </div>
+          <div id="convList" class="list"><div class="empty">Loading conversations…</div></div>
+        </div>
+
+        <div class="card">
+          <div class="detail" id="detail">
+            <div class="empty" style="padding:10px 0">Select a conversation to view messages and reply.</div>
+          </div>
+        </div>
+      </div>
+      <div class="status" id="statusLine"></div>
+    </div>
+  </div>
+
+  <script src="js/supabase-config.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script>
+  (function () {
+    'use strict';
+
+    var sb = null;
+    var currentSession = null;
+    var conversations = [];
+    var selectedId = null;
+    var messages = [];
+    var pollTimer = null;
+    var busy = false;
+    var translationCache = {};
+
+    function $(id) { return document.getElementById(id); }
+    function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]; }); }
+    function fmtTime(iso) { try { return new Date(iso).toLocaleString(); } catch (e) { return ''; } }
+    function isRtlText(text) { return /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\u0590-\u05FF]/.test(String(text || '')); }
+    function isRtlLang(lang) {
+      var l = String(lang || '').toLowerCase();
+      return l === 'ar' || l === 'ur' || l === 'ps' || l === 'fa' || l === 'he' || l.indexOf('ar-') === 0 || l.indexOf('ur-') === 0 || l.indexOf('ps-') === 0 || l.indexOf('fa-') === 0 || l.indexOf('he-') === 0;
+    }
+    function setStatus(msg, err) { var el = $('statusLine'); el.textContent = msg || ''; el.className = 'status' + (err ? ' err' : ''); }
+
+    async function api(action, payload) {
+      var token = currentSession && currentSession.access_token;
+      var res = await fetch('/api/admin-reply', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer ' + token
+        },
+        body: JSON.stringify(Object.assign({ action: action }, payload || {}))
+      });
+      var data = await res.json().catch(function () { return {}; });
+      if (!res.ok) throw new Error((data && data.error) || 'Request failed');
+      return data;
+    }
+
+    function showGate(msg, showLogin) {
+      $('gate').style.display = 'block';
+      $('app').style.display = 'none';
+      $('gateMsg').textContent = msg;
+      $('loginBox').style.display = showLogin ? 'block' : 'none';
+      $('logoutBtn').style.display = 'none';
+    }
+    function showApp() {
+      $('gate').style.display = 'none';
+      $('app').style.display = 'block';
+      $('logoutBtn').style.display = 'inline-block';
+    }
+
+    async function boot() {
+      if (!window.SUPABASE_URL || !window.SUPABASE_ANON_KEY || !window.supabase || typeof window.supabase.createClient !== 'function') {
+        showGate('Missing Supabase config. Check js/supabase-config.js.', false);
+        return;
+      }
+      sb = window.supabase.createClient(window.SUPABASE_URL, window.SUPABASE_ANON_KEY);
+      var { data } = await sb.auth.getSession();
+      if (!data || !data.session) {
+        showGate('Sign in with your admin account to use the chat inbox.', true);
+        return;
+      }
+      currentSession = data.session;
+      await afterLogin();
+      sb.auth.onAuthStateChange(function (_event, session) {
+        currentSession = session;
+        if (!session) { stopPolling(); showGate('Signed out. Sign in again to continue.', true); }
+      });
+    }
+
+    async function afterLogin() {
+      setStatus('Checking admin access...');
+      try {
+        await loadConversations();
+        showApp();
+        setStatus('');
+        startPolling();
+      } catch (e) {
+        var msg = (e && e.message) || 'Access check failed.';
+        if (/not authorized|missing admin session|invalid admin session/i.test(msg)) {
+          showGate('This account is not an active admin. Use an admin account from the Owners Portal.', true);
+        } else {
+          showGate(msg, false);
+        }
+      }
+    }
+
+    async function loadConversations() {
+      var data = await api('list', {});
+      conversations = (data && data.conversations) || [];
+      renderConversations();
+    }
+
+    function filteredConversations() {
+      var q = String($('searchInput').value || '').trim().toLowerCase();
+      var status = String($('statusFilter').value || '');
+      return conversations.filter(function (c) {
+        if (status && c.status !== status) return false;
+        if (!q) return true;
+        var hay = [c.customer_name, c.customer_contact, c.detected_language, c.id, c.status].join(' ').toLowerCase();
+        return hay.indexOf(q) !== -1;
+      });
+    }
+
+    function statusPill(status) {
+      var label = { waiting_human: 'Waiting', human: 'Human', ai: 'AI', resolved: 'Resolved' }[status] || status || 'ai';
+      var cls = { waiting_human: 'waiting', human: 'human', ai: 'ai', resolved: 'resolved' }[status] || '';
+      return '<span class="pill ' + cls + '">' + esc(label) + '</span>';
+    }
+
+    function renderConversations() {
+      var list = filteredConversations();
+      $('countPill').textContent = String(list.length);
+      if (!list.length) { $('convList').innerHTML = '<div class="empty">No conversations found.</div>'; return; }
+      $('convList').innerHTML = list.map(function (c) {
+        var active = c.id === selectedId;
+        var name = c.customer_name || 'Website visitor';
+        var meta = (c.customer_contact ? c.customer_contact + ' · ' : '') + (c.detected_language || 'unknown lang');
+        return '<button class="conv ' + (active ? 'active' : '') + '" data-id="' + esc(c.id) + '">' +
+          '<div class="conv-top">' +
+            '<div style="min-width:0"><span class="conv-name ' + (c.status === 'waiting_human' ? 'waiting' : '') + '">' + esc(name) + '</span>' +
+            '<span class="conv-meta">' + esc(meta) + '</span></div>' +
+            '<div style="text-align:right;flex:0 0 auto">' + statusPill(c.status) + '<div class="conv-meta">' + esc(fmtTime(c.last_message_at || c.created_at)) + '</div></div>' +
+          '</div>' +
+        '</button>';
+      }).join('');
+      Array.prototype.forEach.call($('convList').querySelectorAll('[data-id]'), function (btn) {
+        btn.addEventListener('click', function () { selectConversation(btn.getAttribute('data-id')); });
+      });
+    }
+
+    async function selectConversation(id) {
+      selectedId = id;
+      renderConversations();
+      await loadMessages(id);
+    }
+
+    async function loadMessages(id) {
+      if (!id) return;
+      try {
+        var data = await api('messages', { conversationId: id, limit: 200 });
+        if (selectedId !== id) return;
+        messages = (data && data.messages) || [];
+        renderDetail(data && data.conversation);
+        await translateCustomerMessages();
+      } catch (e) {
+        setStatus((e && e.message) || 'Could not load messages.', true);
+      }
+    }
+
+    function renderDetail(conv) {
+      if (!conv) { $('detail').innerHTML = '<div class="empty" style="padding:10px 0">Select a conversation to view messages and reply.</div>'; return; }
+      var msgHtml = messages.length ? messages.map(renderMessage).join('') : '<div class="empty">No messages yet.</div>';
+      $('detail').innerHTML =
+        '<div class="detail-top">' +
+          '<div>' +
+            '<div class="detail-name">' + esc(conv.customer_name || 'Website visitor') + '</div>' +
+            '<div class="detail-meta">' + esc(conv.customer_contact || 'No contact provided') + ' · Language: ' + esc(conv.detected_language || 'unknown') + ' · ID: ' + esc(conv.id) + '</div>' +
+            '<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">' + statusPill(conv.status) + '<span class="pill">' + (conv.ai_enabled ? 'AI enabled' : 'AI paused') + '</span></div>' +
+          '</div>' +
+          '<div class="row">' +
+            '<button class="btn sm" id="takeoverBtn" type="button">Take over</button>' +
+            '<button class="btn sm" id="handBackBtn" type="button">Hand back to AI</button>' +
+            '<button class="btn sm" id="resolveBtn" type="button">Mark resolved</button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="messages" id="messagesBox">' + msgHtml + '</div>' +
+        '<div class="compose">' +
+          '<textarea id="replyInput" rows="3" placeholder="Type a reply to the customer..."></textarea>' +
+          '<button class="btn gold" id="sendReplyBtn" type="button">Send</button>' +
+        '</div>' +
+        '<div style="margin-top:10px;color:var(--muted);font-size:12px">Sending a reply pauses AI for this conversation. "Hand back to AI" sets AI enabled, human takeover off, and status to AI.</div>';
+
+      $('takeoverBtn').onclick = function () { doAction('takeover'); };
+      $('handBackBtn').onclick = function () { doAction('return_to_ai'); };
+      $('resolveBtn').onclick = function () { doAction('resolve'); };
+      $('sendReplyBtn').onclick = sendReply;
+      scrollMessages();
+    }
+
+    function renderMessage(m) {
+      var kind = m.sender_type === 'customer' ? 'user' : (m.sender_type === 'admin' ? 'admin' : (m.sender_type === 'ai' ? 'bot' : 'system'));
+      var who = m.sender_type === 'customer' ? 'Customer' : (m.sender_type === 'admin' ? 'Admin' : (m.sender_type === 'ai' ? 'AI' : 'System'));
+      var dir = isRtlLang(m.detected_language) || isRtlText(m.message_text) ? 'rtl' : 'ltr';
+      var showTranslation = m.sender_type === 'customer' && shouldTranslate(m);
+      var tr = translationCache[m.id];
+      var translationHtml = '';
+      if (showTranslation) {
+        if (tr && tr.loading) translationHtml = '<div class="original"><span style="color:var(--muted)">Translating to English…</span></div>';
+        else if (tr && tr.english && tr.english !== String(m.message_text || '').trim()) {
+          translationHtml = '<div class="original"><div style="color:var(--gold2);font-size:11px;margin-bottom:4px">English translation</div><div dir="ltr" style="white-space:pre-wrap">' + esc(tr.english) + '</div></div>';
+        } else if (tr && tr.error) {
+          translationHtml = '<div class="original"><span style="color:var(--muted)">Translation unavailable.</span></div>';
+        }
+      }
+      return '<div class="msg ' + kind + '">' +
+        '<div class="bubble" dir="' + dir + '">' +
+          '<div class="who">' + esc(who) + (m.detected_language ? ' · ' + esc(m.detected_language) : '') + '</div>' +
+          '<div class="text">' + esc(m.message_text) + '</div>' +
+          translationHtml +
+          '<div class="time">' + esc(fmtTime(m.created_at)) + '</div>' +
+        '</div>' +
+      '</div>';
+    }
+
+    function shouldTranslate(m) {
+      var lang = String(m.detected_language || '').toLowerCase();
+      if (!lang) return isRtlText(m.message_text) ? true : false; // unknown but RTL script -> try
+      if (lang === 'en' || lang.indexOf('en-') === 0) return false;
+      return true;
+    }
+
+    async function translateCustomerMessages() {
+      var pending = messages.filter(function (m) { return shouldTranslate(m) && !translationCache[m.id]; }).slice(0, 20);
+      if (!pending.length) return;
+      pending.forEach(function (m) { translationCache[m.id] = { loading: true }; });
+      renderDetail(conversations.find(function (c) { return c.id === selectedId; }));
+      for (var i = 0; i < pending.length; i++) {
+        var m = pending[i];
+        try {
+          var data = await api('translate', { text: m.message_text });
+          translationCache[m.id] = { english: (data && data.english) || '' };
+        } catch (e) {
+          translationCache[m.id] = { error: true };
+        }
+      }
+      renderDetail(conversations.find(function (c) { return c.id === selectedId; }));
+    }
+
+    function scrollMessages() {
+      var box = $('messagesBox');
+      if (box) box.scrollTop = box.scrollHeight;
+    }
+
+    async function doAction(action) {
+      if (!selectedId || busy) return;
+      busy = true;
+      setStatus('Updating conversation...');
+      try {
+        await api(action, { conversationId: selectedId });
+        await refreshAll();
+        setStatus('Updated.');
+      } catch (e) {
+        setStatus((e && e.message) || 'Action failed.', true);
+      } finally {
+        busy = false;
+      }
+    }
+
+    async function sendReply() {
+      if (!selectedId || busy) return;
+      var input = $('replyInput');
+      var text = String(input.value || '').trim();
+      if (!text) return;
+      busy = true;
+      $('sendReplyBtn').disabled = true;
+      setStatus('Sending reply...');
+      try {
+        await api('reply', { conversationId: selectedId, message: text });
+        input.value = '';
+        await refreshAll();
+        setStatus('Reply sent.');
+      } catch (e) {
+        setStatus((e && e.message) || 'Could not send reply.', true);
+      } finally {
+        busy = false;
+        var btn = $('sendReplyBtn');
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    async function refreshAll() {
+      try {
+        await loadConversations();
+        if (selectedId) await loadMessages(selectedId);
+      } catch (e) {
+        setStatus((e && e.message) || 'Refresh failed.', true);
+      }
+    }
+
+    function startPolling() {
+      stopPolling();
+      pollTimer = setInterval(function () {
+        if (document.hidden) return;
+        refreshAll();
+      }, 3000);
+    }
+    function stopPolling() { if (pollTimer) { clearInterval(pollTimer); pollTimer = null; } }
+
+    $('refreshBtn').addEventListener('click', function () { refreshAll(); });
+    $('searchInput').addEventListener('input', renderConversations);
+    $('statusFilter').addEventListener('change', renderConversations);
+    $('loginBtn').addEventListener('click', async function () {
+      var email = String($('email').value || '').trim();
+      var password = String($('password').value || '');
+      if (!email || !password) { showGate('Enter email and password.', true); return; }
+      $('loginBtn').disabled = true;
+      try {
+        var res = await sb.auth.signInWithPassword({ email: email, password: password });
+        if (res.error) throw res.error;
+        currentSession = res.data.session;
+        await afterLogin();
+      } catch (e) {
+        showGate((e && e.message) || 'Sign in failed.', true);
+      } finally {
+        $('loginBtn').disabled = false;
+      }
+    });
+    $('logoutBtn').addEventListener('click', async function () {
+      stopPolling();
+      try { await sb.auth.signOut(); } catch (e) {}
+      currentSession = null;
+      showGate('Signed out.', true);
+    });
+
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden && currentSession) refreshAll();
+    });
+
+    boot();
+  })();
+  </script>
+</body>
+</html>
