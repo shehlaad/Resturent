@@ -449,19 +449,91 @@ export default {
 
       // ----------------------------------------------------------------
       // Each admin can change only their own password.
+      //
+      // ctx.supabase is a stateless request client: it has the caller's JWT
+      // in a header but no stored session, so auth.updateUser() would throw
+      // AuthSessionMissingError before checking the current password. Sign in
+      // again with the signed-in email + entered password to create a real
+      // session, prove the password belongs to this account, then update it.
       // ----------------------------------------------------------------
       if (action === "change_password") {
         const currentPassword = body.currentPassword;
         const newPassword = body.newPassword;
-        if (typeof currentPassword !== "string" || !validPassword(newPassword)) {
+        if (typeof currentPassword !== "string" || !currentPassword || !validPassword(newPassword)) {
           return Response.json({ error: "Enter your current password and a new password of at least 8 characters." }, { status: 400 });
         }
+        if (!(await allowRequest(admin, "admin_change_password", actorId, 10, 3600))) {
+          return Response.json({ error: "Too many attempts. Please wait a few minutes and try again." }, { status: 429 });
+        }
 
-        const { error } = await ctx.supabase.auth.updateUser({
+        let email = normalizeEmail(ctx.userClaims?.email || "");
+        if (!email) {
+          const { data: authUser, error: userError } = await admin.auth.admin.getUserById(actorId);
+          if (userError || !authUser?.user?.email) {
+            return Response.json({ error: "Could not read the signed-in account. Please sign out and sign in again." }, { status: 400 });
+          }
+          email = normalizeEmail(authUser.user.email);
+        }
+
+        // Re-authenticate the same account. This creates an in-memory session
+        // on ctx.supabase, so updateUser() below has a real access token.
+        const { data: reauth, error: reauthError } = await ctx.supabase.auth.signInWithPassword({
+          email,
+          password: currentPassword,
+        });
+        if (reauthError) {
+          const code = String(reauthError.code || "");
+          const detail = String(reauthError.message || "");
+          if (code === "invalid_credentials" || /invalid login credentials/i.test(detail)) {
+            return Response.json({ error: "Your current password is incorrect." }, { status: 400 });
+          }
+          if (code === "email_not_confirmed") {
+            return Response.json({ error: "Your email address is not confirmed. Confirm it before changing your password." }, { status: 400 });
+          }
+          if (code === "mfa_required" || code === "insufficient_aal") {
+            return Response.json({ error: "Two-factor authentication is required. Sign in to the portal again and retry." }, { status: 400 });
+          }
+          if (code === "over_request_rate_limit" || reauthError.status === 429) {
+            return Response.json({ error: "Too many attempts. Please wait a few minutes and try again." }, { status: 429 });
+          }
+          return Response.json({ error: detail || "Could not verify your current password." }, { status: 400 });
+        }
+        if (!reauth.session || !reauth.user) {
+          return Response.json({ error: "Could not create a verified session. Sign in to the portal again and retry." }, { status: 400 });
+        }
+        if (reauth.user.id !== actorId) {
+          return Response.json({ error: "The password did not match the signed-in account. Please sign out and sign in again." }, { status: 403 });
+        }
+
+        const { error: updateError } = await ctx.supabase.auth.updateUser({
           password: newPassword,
+          // Cover projects that enable REQUIRE_CURRENT_PASSWORD. The password
+          // was already verified by signInWithPassword above.
           current_password: currentPassword,
         });
-        if (error) return Response.json({ error: "Your current password is incorrect." }, { status: 400 });
+        if (updateError) {
+          const code = String(updateError.code || "");
+          const detail = String(updateError.message || "");
+          if (code === "current_password_mismatch") {
+            return Response.json({ error: "Your current password is incorrect." }, { status: 400 });
+          }
+          if (code === "current_password_required") {
+            return Response.json({ error: "Enter your current password again, then retry." }, { status: 400 });
+          }
+          if (code === "weak_password") {
+            return Response.json({ error: detail || "Choose a stronger password." }, { status: 400 });
+          }
+          if (code === "same_password") {
+            return Response.json({ error: "The new password must be different from your current password." }, { status: 400 });
+          }
+          if (code === "reauthentication_needed") {
+            return Response.json({ error: "Please sign in to the portal again, then change your password." }, { status: 400 });
+          }
+          if (code === "session_not_found" || code === "session_expired" || code === "refresh_token_not_found") {
+            return Response.json({ error: "Your session expired. Please sign in again." }, { status: 401 });
+          }
+          return Response.json({ error: detail || "Could not update the password." }, { status: 400 });
+        }
 
         try {
           await logActivity(admin, "password_changed", {
@@ -472,7 +544,7 @@ export default {
           });
         } catch { /* non-blocking */ }
 
-        return Response.json({ ok: true, message: "Password changed." }, { status: 200 });
+        return Response.json({ ok: true, message: "Password changed. Use your new password next time you sign in." }, { status: 200 });
       }
 
       // ----------------------------------------------------------------
