@@ -2,6 +2,7 @@
   "name": "aurelia-restaurant",
   "version": "1.0.0",
   "private": true,
+  "type": "commonjs",
   "description": "AURELIA restaurant website, Supabase migrations and owner operations in one project.",
   "scripts": {
     "dev": "npx serve . -l 3000",

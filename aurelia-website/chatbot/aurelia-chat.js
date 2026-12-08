@@ -1,0 +1,422 @@
+(function () {
+  'use strict';
+
+  if (window.__AURELIA_CHAT_LOADED__) return;
+  window.__AURELIA_CHAT_LOADED__ = true;
+
+  var STORAGE_KEY = 'aurelia_chat_conversation_id';
+  var OPEN_KEY = 'aurelia_chat_open';
+  var POLL_MS = 4000;
+
+  function $(sel, root) { return (root || document).querySelector(sel); }
+  function el(tag, cls) { var e = document.createElement(tag); if (cls) e.className = cls; return e; }
+  function nowTime() {
+    try { return new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); }
+    catch (e) { return ''; }
+  }
+  function getConversationId() { try { return localStorage.getItem(STORAGE_KEY) || ''; } catch (e) { return ''; } }
+  function setConversationId(id) { try { if (id) localStorage.setItem(STORAGE_KEY, id); } catch (e) {} }
+  function getOpen() { try { return localStorage.getItem(OPEN_KEY) === '1'; } catch (e) { return false; } }
+  function setOpen(v) { try { localStorage.setItem(OPEN_KEY, v ? '1' : '0'); } catch (e) {} }
+
+  function detectDir(text) {
+    // RTL scripts: Arabic, Urdu, Pashto, Persian, Hebrew
+    return /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\u0590-\u05FF]/.test(String(text || '')) ? 'rtl' : 'ltr';
+  }
+  function langToDir(lang) {
+    var l = String(lang || '').toLowerCase();
+    if (l === 'ar' || l === 'ur' || l === 'ps' || l === 'fa' || l === 'he') return 'rtl';
+    return 'ltr';
+  }
+
+  function loadCss() {
+    if (document.querySelector('link[data-aur-chat-css]')) return;
+    var link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = '/chatbot/aurelia-chat.css';
+    link.setAttribute('data-aur-chat-css', '1');
+    document.head.appendChild(link);
+  }
+
+  function escapeText(s) { return String(s == null ? '' : s); }
+
+  function scrollToBottom(body) {
+    requestAnimationFrame(function () { body.scrollTop = body.scrollHeight; });
+  }
+
+  function build() {
+    loadCss();
+
+    var root = el('div', 'aur-chat-root');
+    root.id = 'aurChatRoot';
+    root.setAttribute('dir', 'ltr');
+
+    var launcher = el('button', 'aur-chat-launcher');
+    launcher.type = 'button';
+    launcher.setAttribute('aria-label', 'Open chat');
+    launcher.setAttribute('aria-expanded', 'false');
+    launcher.innerHTML = '<span class="aur-chat-launcher-icon" aria-hidden="true">💬</span><span class="aur-chat-launcher-close" aria-hidden="true">×</span>';
+
+    var panel = el('div', 'aur-chat-panel');
+    panel.setAttribute('role', 'dialog');
+    panel.setAttribute('aria-label', 'Aurelia AI Assistant');
+    panel.setAttribute('aria-hidden', 'true');
+
+    // Header
+    var header = el('div', 'aur-chat-header');
+    var brand = el('div', 'aur-chat-brand');
+    var avatar = el('div', 'aur-chat-avatar');
+    avatar.textContent = 'A';
+    var titleWrap = el('div', 'aur-chat-title-wrap');
+    var title = el('h3', 'aur-chat-title');
+    title.textContent = 'Aurelia AI Assistant';
+    var status = el('div', 'aur-chat-status');
+    var dot = el('span', 'aur-chat-status-dot');
+    var statusText = el('span', '');
+    statusText.textContent = 'Online';
+    status.appendChild(dot);
+    status.appendChild(statusText);
+    titleWrap.appendChild(title);
+    titleWrap.appendChild(status);
+    brand.appendChild(avatar);
+    brand.appendChild(titleWrap);
+
+    var headerActions = el('div', 'aur-chat-header-actions');
+    var minBtn = el('button', 'aur-chat-icon-btn');
+    minBtn.type = 'button';
+    minBtn.setAttribute('aria-label', 'Minimize chat');
+    minBtn.title = 'Minimize';
+    minBtn.textContent = '–';
+    var closeBtn = el('button', 'aur-chat-icon-btn');
+    closeBtn.type = 'button';
+    closeBtn.setAttribute('aria-label', 'Close chat');
+    closeBtn.title = 'Close';
+    closeBtn.textContent = '×';
+    headerActions.appendChild(minBtn);
+    headerActions.appendChild(closeBtn);
+    header.appendChild(brand);
+    header.appendChild(headerActions);
+
+    // Body
+    var body = el('div', 'aur-chat-body');
+    body.id = 'aurChatBody';
+
+    // Typing
+    var typing = el('div', 'aur-chat-typing');
+    typing.innerHTML = '<div class="aur-chat-typing-bubble" aria-label="Assistant is typing"><span class="aur-chat-typing-dot"></span><span class="aur-chat-typing-dot"></span><span class="aur-chat-typing-dot"></span></div>';
+
+    // Footer
+    var footer = el('div', 'aur-chat-footer');
+    var actionsRow = el('div', 'aur-chat-actions-row');
+    var humanBtn = el('button', 'aur-chat-action-btn');
+    humanBtn.type = 'button';
+    humanBtn.textContent = 'Talk to a Human';
+    actionsRow.appendChild(humanBtn);
+
+    var inputRow = el('div', 'aur-chat-input-row');
+    var input = el('textarea', 'aur-chat-input');
+    input.rows = 1;
+    input.placeholder = 'Type your message...';
+    input.setAttribute('aria-label', 'Message');
+    var sendBtn = el('button', 'aur-chat-send');
+    sendBtn.type = 'button';
+    sendBtn.setAttribute('aria-label', 'Send message');
+    sendBtn.textContent = '➤';
+    inputRow.appendChild(input);
+    inputRow.appendChild(sendBtn);
+
+    var note = el('div', 'aur-chat-note');
+    note.textContent = 'AI can make mistakes. For confirmed details, the team can help.';
+
+    footer.appendChild(actionsRow);
+    footer.appendChild(inputRow);
+    footer.appendChild(note);
+
+    panel.appendChild(header);
+    panel.appendChild(body);
+    panel.appendChild(typing);
+    panel.appendChild(footer);
+    root.appendChild(panel);
+    root.appendChild(launcher);
+    document.body.appendChild(root);
+
+    return {
+      root: root, launcher: launcher, panel: panel, body: body, input: input, sendBtn: sendBtn,
+      humanBtn: humanBtn, minBtn: minBtn, closeBtn: closeBtn, typing: typing, statusText: statusText, note: note
+    };
+  }
+
+  function addMessage(ui, opts) {
+    var row = el('div', 'aur-chat-msg ' + (opts.kind === 'user' ? 'is-user' : opts.kind === 'admin' ? 'is-admin' : opts.kind === 'system' ? 'is-system' : 'is-bot'));
+    var bubble = el('div', 'aur-chat-bubble');
+    if (opts.senderLabel) {
+      var sender = el('div', 'aur-chat-sender');
+      sender.textContent = opts.senderLabel;
+      bubble.appendChild(sender);
+    }
+    var text = el('div', 'aur-chat-text');
+    text.textContent = escapeText(opts.text);
+    bubble.appendChild(text);
+    var meta = el('div', 'aur-chat-meta');
+    meta.textContent = opts.time || nowTime();
+    bubble.appendChild(meta);
+    row.appendChild(bubble);
+    ui.body.appendChild(row);
+    scrollToBottom(ui.body);
+    return row;
+  }
+
+  function setTyping(ui, on) { ui.typing.classList.toggle('is-visible', !!on); if (on) scrollToBottom(ui.body); }
+
+  function setPanelOpen(ui, open) {
+    ui.root.classList.toggle('is-open', open);
+    ui.root.classList.toggle('is-minimized', false);
+    ui.panel.setAttribute('aria-hidden', open ? 'false' : 'true');
+    ui.launcher.setAttribute('aria-expanded', open ? 'true' : 'false');
+    ui.launcher.setAttribute('aria-label', open ? 'Close chat' : 'Open chat');
+    setOpen(open);
+    if (open) setTimeout(function () { ui.input.focus(); }, 100);
+  }
+
+  function setDirection(ui, dir) {
+    ui.root.setAttribute('dir', dir === 'rtl' ? 'rtl' : 'ltr');
+  }
+
+  async function api(path, payload) {
+    var res = await fetch(path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload || {})
+    });
+    var data = await res.json().catch(function () { return {}; });
+    if (!res.ok) {
+      var err = new Error(data && data.error ? data.error : 'Request failed');
+      err.data = data;
+      throw err;
+    }
+    return data;
+  }
+
+  function normalizeServerMessages(messages) {
+    return (messages || []).map(function (m) {
+      return {
+        id: m.id,
+        sender_type: m.sender_type,
+        message_text: m.message_text,
+        created_at: m.created_at,
+        detected_language: m.detected_language
+      };
+    });
+  }
+
+  function renderMessages(ui, messages) {
+    ui.body.innerHTML = '';
+    (messages || []).forEach(function (m) {
+      var kind = m.sender_type === 'customer' ? 'user' : (m.sender_type === 'admin' ? 'admin' : (m.sender_type === 'system' ? 'system' : 'bot'));
+      var label = m.sender_type === 'admin' ? 'Aurelia Team' : (m.sender_type === 'ai' ? '' : '');
+      addMessage(ui, {
+        kind: kind,
+        text: m.message_text,
+        senderLabel: label,
+        time: m.created_at ? formatTime(m.created_at) : nowTime()
+      });
+    });
+  }
+
+  function formatTime(iso) {
+    try { return new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); }
+    catch (e) { return nowTime(); }
+  }
+
+  function welcomeText() {
+    return 'Welcome to Aurelia. I can help with menu items, prices, hours, location, delivery, reservations, and order status. How can I help you today?';
+  }
+
+  function welcomeTextUr() {
+    return 'Aurelia میں خوش آمدید۔ میں مینو، قیمتوں، اوقات، مقام، ڈیلیوری، ریزرویشن اور آرڈر اسٹیٹس میں مدد کر سکتا/سکتی ہوں۔ میں آپ کی کیسے مدد کر سکتا/سکتی ہوں؟';
+  }
+
+  function init() {
+    var ui = build();
+    var conversationId = getConversationId();
+    var busy = false;
+    var humanMode = false;
+    var pollTimer = null;
+    var lastRenderedCount = 0;
+    var lastServerIds = {};
+    var welcomed = false;
+
+    function showWelcomeIfNeeded() {
+      if (welcomed || ui.body.children.length > 0) return;
+      addMessage(ui, { kind: 'bot', text: welcomeText(), time: nowTime() });
+      welcomed = true;
+      lastRenderedCount = ui.body.children.length;
+    }
+
+    function setHumanMode(on) {
+      humanMode = !!on;
+      ui.humanBtn.disabled = humanMode;
+      ui.humanBtn.textContent = humanMode ? 'Human support requested' : 'Talk to a Human';
+      ui.statusText.textContent = humanMode ? 'Team support' : 'Online';
+      ui.note.textContent = humanMode
+        ? 'A restaurant team member will reply here. AI is paused for this conversation.'
+        : 'AI can make mistakes. For confirmed details, the team can help.';
+      syncPolling();
+    }
+
+    function syncPolling() {
+      if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+      // Poll while conversation exists (so admin replies show) and especially in human mode.
+      if (conversationId && (humanMode || ui.root.classList.contains('is-open'))) {
+        pollTimer = setInterval(fetchHistory, POLL_MS);
+      }
+    }
+
+    async function fetchHistory() {
+      if (!conversationId) return;
+      try {
+        var data = await api('/api/chat', { action: 'history', conversationId: conversationId });
+        if (data && data.conversationId) {
+          conversationId = data.conversationId;
+          setConversationId(conversationId);
+        }
+        if (data && data.detectedLanguage) setDirection(ui, langToDir(data.detectedLanguage));
+        if (data && (data.humanTakeover || data.status === 'human' || data.status === 'waiting_human')) {
+          setHumanMode(true);
+        } else if (data && data.status === 'ai') {
+          setHumanMode(false);
+        }
+        var messages = normalizeServerMessages(data.messages || []);
+        // avoid re-render loops: render when count changes or last id differs
+        var lastId = messages.length ? messages[messages.length - 1].id : '';
+        if (messages.length !== lastRenderedCount || (lastId && !lastServerIds[lastId])) {
+          ui.body.innerHTML = '';
+          lastServerIds = {};
+          messages.forEach(function (m) { lastServerIds[m.id] = true; });
+          renderMessages(ui, messages);
+          lastRenderedCount = messages.length;
+          welcomed = messages.length > 0;
+        }
+      } catch (e) {
+        // silent; don't break widget
+      }
+    }
+
+    async function sendMessage() {
+      var text = String(ui.input.value || '').trim();
+      if (!text || busy) return;
+
+      // Direction hint from user's own text
+      if (detectDir(text) === 'rtl') setDirection(ui, 'rtl');
+
+      addMessage(ui, { kind: 'user', text: text, time: nowTime() });
+      ui.input.value = '';
+      ui.input.style.height = 'auto';
+      busy = true;
+      ui.sendBtn.disabled = true;
+      setTyping(ui, true);
+
+      try {
+        var data = await api('/api/chat', {
+          action: 'message',
+          conversationId: conversationId || undefined,
+          message: text,
+          page: window.location.pathname
+        });
+        if (data.conversationId) {
+          conversationId = data.conversationId;
+          setConversationId(conversationId);
+        }
+        if (data.dir) setDirection(ui, data.dir);
+        if (data.detectedLanguage) setDirection(ui, langToDir(data.detectedLanguage));
+        if (data.humanTakeover || data.status === 'waiting_human' || data.status === 'human') {
+          setHumanMode(true);
+        }
+        var reply = data.reply || 'Sorry, I could not respond right now.';
+        var kind = data.fallback ? 'system' : 'bot';
+        addMessage(ui, { kind: kind, text: reply, time: nowTime() });
+        lastRenderedCount = ui.body.children.length;
+      } catch (err) {
+        addMessage(ui, { kind: 'system', text: (err && err.message) ? err.message : 'Something went wrong. Please try again.', time: nowTime() });
+      } finally {
+        busy = false;
+        ui.sendBtn.disabled = false;
+        setTyping(ui, false);
+        syncPolling();
+      }
+    }
+
+    async function requestHuman() {
+      if (!conversationId) {
+        // create conversation by sending a lightweight message first? Better: create via a system start
+        addMessage(ui, { kind: 'system', text: 'Please send a message first so we can connect this chat, then tap "Talk to a Human".', time: nowTime() });
+        return;
+      }
+      ui.humanBtn.disabled = true;
+      try {
+        await api('/api/human-request', { conversationId: conversationId });
+        setHumanMode(true);
+        addMessage(ui, { kind: 'system', text: 'A team member has been notified. Please wait here — replies from the restaurant team will appear in this chat.', time: nowTime() });
+        lastRenderedCount = ui.body.children.length;
+      } catch (err) {
+        ui.humanBtn.disabled = false;
+        addMessage(ui, { kind: 'system', text: (err && err.message) ? err.message : 'Could not request human support. Please try again.', time: nowTime() });
+      }
+    }
+
+    // Events
+    ui.launcher.addEventListener('click', function () {
+      var open = !ui.root.classList.contains('is-open') || ui.root.classList.contains('is-minimized');
+      if (ui.root.classList.contains('is-open') && !ui.root.classList.contains('is-minimized')) {
+        setPanelOpen(ui, false);
+      } else {
+        setPanelOpen(ui, true);
+        showWelcomeIfNeeded();
+        if (conversationId) fetchHistory();
+      }
+      syncPolling();
+    });
+    ui.minBtn.addEventListener('click', function () {
+      ui.root.classList.add('is-minimized');
+      ui.root.classList.remove('is-open');
+      ui.panel.setAttribute('aria-hidden', 'true');
+      ui.launcher.setAttribute('aria-expanded', 'false');
+      setOpen(false);
+      syncPolling();
+    });
+    ui.closeBtn.addEventListener('click', function () {
+      setPanelOpen(ui, false);
+      syncPolling();
+    });
+    ui.sendBtn.addEventListener('click', sendMessage);
+    ui.humanBtn.addEventListener('click', requestHuman);
+    ui.input.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        sendMessage();
+      }
+    });
+    ui.input.addEventListener('input', function () {
+      ui.input.style.height = 'auto';
+      ui.input.style.height = Math.min(ui.input.scrollHeight, 120) + 'px';
+      if (detectDir(ui.input.value) === 'rtl') setDirection(ui, 'rtl');
+    });
+
+    // Initial state
+    showWelcomeIfNeeded();
+    if (conversationId) {
+      fetchHistory().then(syncPolling);
+    }
+    // restore open state (optional, nice UX) - keep closed by default to be non-intrusive
+    if (getOpen()) {
+      // keep it closed on load to avoid being intrusive; user can open.
+      setOpen(false);
+    }
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+})();

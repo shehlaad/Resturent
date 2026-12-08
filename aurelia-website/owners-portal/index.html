@@ -200,6 +200,7 @@ td select{padding:6px 10px;border-radius:999px;width:auto}
     <button class="nav" data-view="categories">Categories</button>
     <button class="nav" data-view="reservations">Reservations <span class="badge hidden" id="bRes">0</span></button>
     <button class="nav" data-view="messages">Messages <span class="badge hidden" id="bMsg">0</span></button>
+    <button class="nav" data-view="chat">Chat Support <span class="badge hidden" id="bChat">0</span></button>
     <button class="nav" data-view="coupons">Coupons</button>
     <button class="nav hidden" data-view="owners">Owners</button>
     <button class="nav hidden" data-view="admins" data-owner-only>Manage Admins</button>
@@ -219,6 +220,7 @@ td select{padding:6px 10px;border-radius:999px;width:auto}
     <section id="v-categories" class="hidden"></section>
     <section id="v-reservations" class="hidden"></section>
     <section id="v-messages" class="hidden"></section>
+    <section id="v-chat" class="hidden"></section>
     <section id="v-coupons" class="hidden"></section>
     <section id="v-owners" class="hidden"></section>
     <section id="v-admins" class="hidden"></section>
@@ -1764,5 +1766,6 @@ document.addEventListener('change', async e => {
 
 boot();
 </script>
+<script src="../admin/chat-admin.js"></script>
 </body>
 </html>
