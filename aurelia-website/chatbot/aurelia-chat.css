@@ -12,11 +12,15 @@
   --aur-chat-border-strong: rgba(201, 162, 77, .5);
   --aur-chat-shadow: 0 20px 55px rgba(0,0,0,.42);
   --aur-chat-radius: 18px;
+  /* WhatsApp .wa-float (desktop): right:24px; bottom:24px; width:58px; height:58px. */
+  /* Launcher sits 16px above WhatsApp: bottom = 24 + 58 + 16 = 98px. */
+  --aur-chat-right: 24px;
+  --aur-chat-launcher-bottom: 98px;
   font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   color: var(--aur-chat-text);
   position: fixed;
-  right: 20px;
-  bottom: 20px;
+  right: var(--aur-chat-right);
+  bottom: var(--aur-chat-launcher-bottom);
   z-index: 1200;
   line-height: 1.5;
 }
@@ -47,9 +51,10 @@
 .aur-chat-panel {
   position: absolute;
   right: 0;
-  bottom: 74px;
-  width: min(380px, calc(100vw - 24px));
-  height: min(620px, calc(100vh - 120px));
+  bottom: 74px; /* 58px launcher + 16px gap above launcher */
+  width: min(380px, calc(100vw - (var(--aur-chat-right) * 2)));
+  height: min(620px, calc(100dvh - var(--aur-chat-launcher-bottom) - 100px));
+  max-height: calc(100dvh - var(--aur-chat-launcher-bottom) - 100px);
   background: var(--aur-chat-surface);
   border: 1px solid var(--aur-chat-border);
   border-radius: var(--aur-chat-radius);
@@ -163,12 +168,7 @@
 .aur-chat-send:disabled { opacity: .6; cursor: wait; }
 .aur-chat-note { margin-top: 8px; font-size: 11px; color: #8f887d; text-align: center; }
 
-/* RTL support */
-.aur-chat-root[dir="rtl"] .aur-chat-panel { right: auto; left: 0; }
-.aur-chat-root[dir="rtl"] .aur-chat-msg.is-user { justify-content: flex-start; }
-.aur-chat-root[dir="rtl"] .aur-chat-msg.is-bot,
-.aur-chat-root[dir="rtl"] .aur-chat-msg.is-admin,
-.aur-chat-root[dir="rtl"] .aur-chat-msg.is-system { justify-content: flex-end; }
+/* RTL support (keep launcher aligned with WhatsApp on the right) */
 .aur-chat-root[dir="rtl"] .aur-chat-bubble { direction: rtl; text-align: right; }
 .aur-chat-root[dir="rtl"] .aur-chat-msg.is-user .aur-chat-bubble { border-bottom-right-radius: 14px; border-bottom-left-radius: 4px; }
 .aur-chat-root[dir="rtl"] .aur-chat-msg.is-bot .aur-chat-bubble,
@@ -176,14 +176,22 @@
 .aur-chat-root[dir="rtl"] .aur-chat-meta { text-align: left; }
 .aur-chat-root[dir="rtl"] .aur-chat-msg.is-user .aur-chat-meta { text-align: left; }
 
-@media (max-width: 480px) {
-  .aur-chat-root { right: 12px; bottom: 12px; }
-  .aur-chat-panel {
-    right: 0; bottom: 70px;
-    width: min(380px, calc(100vw - 24px));
-    height: min(72vh, 640px);
+@media (max-width: 768px) {
+  .aur-chat-root {
+    /* WhatsApp .wa-float (mobile): right:16px; bottom:20px; width:54px; height:54px. */
+    /* Launcher sits 16px above WhatsApp: bottom = 20 + 54 + 16 = 90px. */
+    --aur-chat-right: 16px;
+    --aur-chat-launcher-bottom: 90px;
+    right: var(--aur-chat-right);
+    bottom: var(--aur-chat-launcher-bottom);
   }
-  .aur-chat-root[dir="rtl"] { right: auto; left: 12px; }
+  .aur-chat-panel {
+    right: 0;
+    bottom: 74px; /* 58px launcher + 16px gap */
+    width: min(380px, calc(100vw - (var(--aur-chat-right) * 2)));
+    height: min(640px, calc(100dvh - var(--aur-chat-launcher-bottom) - 90px));
+    max-height: calc(100dvh - var(--aur-chat-launcher-bottom) - 90px);
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .aur-chat-typing-dot { animation: none; }

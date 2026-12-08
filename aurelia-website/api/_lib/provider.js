@@ -26,13 +26,30 @@ function getConfig() {
   };
 }
 
+function maskSensitiveText(value) {
+  let s = String(value == null ? '' : value);
+  // Email addresses
+  s = s.replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[email]');
+  // Card-like numbers (13-19 digits, allowing spaces/dashes)
+  s = s.replace(/\b(?:\d[ -]*?){13,19}\b/g, '[card-number]');
+  // Phone numbers (keep short 4-digit codes alone; mask longer digit runs that look like phones)
+  s = s.replace(/(\+?\d[\d\s().-]{7,}\d)/g, function (match) {
+    const digits = match.replace(/\D/g, '');
+    if (digits.length >= 7 && digits.length <= 15) return '[phone]';
+    return match;
+  });
+  return s;
+}
+
 function buildSystemPrompt(knowledge) {
   const k = knowledge;
   const facts = k.facts;
   const orderStatusLine = k.orderStatus
     ? (k.orderStatus.found
-      ? `Order lookup (${k.orderNo}): status=${k.orderStatus.status}.`
-      : `Order lookup (${k.orderNo}): NOT FOUND in system.`)
+      ? `Order lookup (${k.orderNo}): VERIFIED. Status=${k.orderStatus.status}.`
+      : (k.orderStatus.verificationRequired
+        ? `Order lookup (${k.orderNo}): order number provided but last 4 digits of the phone number on that order were NOT provided. Do not confirm whether the order exists. Ask the customer to provide the last 4 digits of the phone number used on that order.`
+        : `Order lookup (${k.orderNo}): NOT FOUND / NOT VERIFIED. Give the same generic not-found answer.`))
     : 'No order number detected in the current message.';
 
   return `You are "Aurelia AI Assistant", the friendly chat assistant for AURELIA restaurant.
@@ -47,8 +64,9 @@ CORE RULES (must follow):
 - Use ONLY the real restaurant information below. NEVER invent prices, dishes, allergens, delivery times, policies, or availability.
 - When translating or replying in another language, keep dish names exactly as written in the menu, and keep prices, currency, numbers, times, order numbers, phone numbers, and addresses unchanged.
 - If information is missing or not in the data below, say so clearly and kindly offer that the restaurant team can help (suggest "Talk to a Human" or contact details).
-- Do not guess order status. Only report order status when an order lookup result is provided below.
-- Order status is privacy-limited: when an order is found, reveal ONLY its status. Never ask for or reveal the customer's name, phone, address, ordered items, total, payment method, or order type.
+- Do not guess order status. Only report order status when an order lookup result is provided below as VERIFIED.
+- Order status is privacy-limited: when an order is verified, reveal ONLY its status. Never ask for or reveal the customer's name, phone, address, ordered items, total, payment method, or order type.
+- To check an order, the customer must provide BOTH the order number and the last 4 digits of the phone number on that order. If only the order number is provided, ask for the last 4 digits and do not confirm whether the order exists.
 - Ask relevant follow-up questions when useful (e.g. dine-in/takeaway/delivery, how many people, which dish).
 - Do not repeat the welcome message.
 - Remember the conversation context provided.
@@ -145,7 +163,6 @@ async function callGemini({ apiKey, model, systemPrompt, messages }) {
     const err = new Error(msg);
     err.status = res.status;
     err.provider = 'gemini';
-    err.data = data;
     throw err;
   }
   const text = data && data.candidates && data.candidates[0] && data.candidates[0].content &&
@@ -178,11 +195,17 @@ async function callGroq({ apiKey, model, systemPrompt, messages }) {
     const err = new Error(msg);
     err.status = res.status;
     err.provider = 'groq';
-    err.data = data;
     throw err;
   }
   const text = data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
   return (text || '').trim();
+}
+
+function sanitizeMessagesForProvider(messages) {
+  return (messages || []).map(m => ({
+    role: m.role === 'assistant' ? 'assistant' : 'user',
+    content: maskSensitiveText(m.content)
+  }));
 }
 
 async function generateReply({ messages, knowledge }) {
@@ -195,7 +218,7 @@ async function generateReply({ messages, knowledge }) {
   }
   const systemPrompt = buildSystemPrompt(knowledge);
   // keep only last 16 messages for context limit
-  const trimmed = (messages || []).slice(-16);
+  const trimmed = sanitizeMessagesForProvider((messages || []).slice(-16));
   const rawText = cfg.provider === 'groq'
     ? await callGroq({ apiKey: cfg.apiKey, model: cfg.model, systemPrompt, messages: trimmed })
     : await callGemini({ apiKey: cfg.apiKey, model: cfg.model, systemPrompt, messages: trimmed });
@@ -204,11 +227,11 @@ async function generateReply({ messages, knowledge }) {
 
 async function translateToEnglish(text) {
   const cfg = getConfig();
-  const input = String(text || '').trim();
+  const input = maskSensitiveText(String(text || '').trim());
   if (!input) return '';
   if (!cfg.apiKey) return '';
   const prompt = 'Translate the following customer message to English. Return ONLY a JSON object: {"english":"..."}.\n'
-    + 'Keep names, numbers, prices, order numbers, addresses, and phone numbers unchanged. If it is already English, return the same text.';
+    + 'Keep names, numbers, prices, order numbers, addresses, and phone numbers unchanged. If it is already English, return the same text. Never include private data beyond what appears in the message.';
   const messages = [{ role: 'user', content: input }];
   const rawText = cfg.provider === 'groq'
     ? await callGroq({ apiKey: cfg.apiKey, model: cfg.model, systemPrompt: prompt, messages })
@@ -221,4 +244,4 @@ async function translateToEnglish(text) {
   return '';
 }
 
-module.exports = { generateReply, getConfig, getProviderName, normalizeReplyResult, translateToEnglish };
+module.exports = { generateReply, getConfig, getProviderName, normalizeReplyResult, translateToEnglish, maskSensitiveText };

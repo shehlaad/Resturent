@@ -56,6 +56,13 @@ async function update(table, query, patch) {
   });
 }
 
+async function del(table, query) {
+  return sbFetch('/rest/v1/' + encodeURIComponent(table) + '?' + query, {
+    method: 'DELETE',
+    headers: headers({ 'Prefer': 'return=representation' })
+  });
+}
+
 async function rpc(name, body) {
   return sbFetch('/rest/v1/rpc/' + encodeURIComponent(name), {
     method: 'POST',
@@ -88,4 +95,4 @@ async function isAdminUserId(userId) {
   return Boolean(p && p.role === 'admin' && p.is_active !== false);
 }
 
-module.exports = { sbFetch, select, insert, update, rpc, getAuthUser, isAdminUserId, SUPABASE_URL };
+module.exports = { sbFetch, select, insert, update, del, rpc, getAuthUser, isAdminUserId, SUPABASE_URL };

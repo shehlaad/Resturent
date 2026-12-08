@@ -2,6 +2,7 @@ const { select, insert, update } = require('./_lib/supabase-admin');
 const { cleanText, isUuid, getClientIp, rateLimit, safeJsonBody, clampInt } = require('./_lib/validate');
 const { buildKnowledge } = require('./_lib/knowledge');
 const { generateReply } = require('./_lib/provider');
+const { generateToken, hashToken, getConversationForToken } = require('./_lib/chat-auth');
 
 function send(res, status, body) {
   res.status(status);
@@ -10,20 +11,29 @@ function send(res, status, body) {
   res.end(JSON.stringify(body));
 }
 
+function logSafe(event, meta) {
+  // Never log message text, names, phone numbers, tokens, or keys.
+  const parts = { event };
+  if (meta && typeof meta === 'object') {
+    if (meta.statusCode != null) parts.statusCode = meta.statusCode;
+    if (meta.type) parts.type = String(meta.type);
+    if (meta.conversationId && isUuid(meta.conversationId)) parts.conversationId = meta.conversationId;
+  }
+  console.error('[chatbot]', JSON.stringify(parts));
+}
+
 function detectLanguage(text) {
   const s = String(text || '').trim();
   if (!s) return '';
   if (/[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF]/.test(s)) {
-    // Arabic script: distinguish by common chars/words (best-effort)
     if (/[\u067E\u0686\u0698\u06AF\u06A9\u06CC\u06BA\u06BE\u06D2]/.test(s) || /\b(ہے|ہیں|کیا|ہوں|نہیں|آپ|میرے|کر|کے|کی|کا)\b/.test(s)) return 'ur';
     if (/\b(ښه|زه|تاسو|دلته|نه|دی|په|چې|مهرباني)\b/.test(s) || /[\u069A\u0696\u067C\u0681\u06CD]/.test(s)) return 'ps';
     if (/\b(است|نیست|سلام|من|شما|این|برای|با)\b/.test(s) || /[\u06AF\u067E\u0686\u0698]/.test(s)) return 'fa';
     return 'ar';
   }
-  if (/[\u0900-\u097F]/.test(s)) return 'hi'; // Devanagari (Hindi/Marathi etc)
+  if (/[\u0900-\u097F]/.test(s)) return 'hi';
   if (/[\u4E00-\u9FFF]/.test(s)) return 'zh';
   if (/[\u0400-\u04FF]/.test(s)) return 'ru';
-  // Latin-script heuristics for Roman Urdu/Pashto hints
   const lower = s.toLowerCase();
   const romanUrdu = ['kya', 'hai', 'nahi', 'nahin', 'aap', 'mujhe', 'mera', 'tum', 'kaise', 'kitna', 'khana', 'chahiye', 'haan', 'theek', 'bhai', 'krdo', 'kardo', 'acha', 'bohat', 'mein', 'hum'];
   const romanPashto = ['sta', 'sanga', 'kha', 'yam', 'ta', 'da', 'pe', 'raghlay', 'zmunga', 'pakher', 'manana', 'pohe', 'kawi'];
@@ -36,10 +46,7 @@ function detectLanguage(text) {
   if (/[äöüß]/i.test(s)) return 'de';
   if (/[áéíóúñ¿¡]/i.test(s)) return 'es';
   if (/[ğışçöüİĞŞÇÖÜ]/.test(s)) return 'tr';
-  // For plain Latin text that is too short/ambiguous to identify, return '' so
-  // previous conversation language can be used (never force English).
   if (/^[\p{L}\p{N}\p{P}\p{Zs}]+$/u.test(s) && /[a-zA-Z]/.test(s)) {
-    // Heuristic: common English words suggest English, but only when reasonably clear.
     const englishHints = ['the', 'and', 'you', 'your', 'please', 'menu', 'price', 'order', 'delivery', 'hours', 'where', 'what', 'when', 'hello', 'hi', 'thanks', 'thank'];
     let enScore = 0;
     englishHints.forEach(w => { if (new RegExp('\\b' + w + '\\b', 'i').test(lower)) enScore++; });
@@ -70,7 +77,7 @@ function langDir(lang) {
 const MESSAGES = {
   en: {
     msgRequired: 'Message is required.',
-    invalidConversation: 'Invalid conversation id.',
+    invalidConversation: 'Conversation not found.',
     conversationNotFound: 'Conversation not found.',
     tooManyRequests: 'Too many requests. Please wait a moment and try again.',
     tooManyMessages: 'You are sending messages too quickly. Please wait a moment.',
@@ -79,13 +86,14 @@ const MESSAGES = {
     humanHandling: 'A restaurant team member is handling this conversation. Your message has been received.',
     fallbackIntro: "I'm having trouble reaching the AI assistant right now, so I'm sharing helpful info from the restaurant's saved details (not an AI answer).",
     orderStatus: (orderNo, status) => `Order ${orderNo}: status is "${status}".`,
-    orderNotFound: (orderNo) => `I couldn't find order ${orderNo}. Please double-check the order number.`,
+    orderNotFound: (orderNo) => `I couldn't confirm order ${orderNo}. Please check the order number and the last 4 digits of the phone number used on that order.`,
+    orderNeedVerify: (orderNo) => `To check order ${orderNo}, please also share the last 4 digits of the phone number used on that order. For privacy, I can't confirm an order without that.`,
     askHelp: 'If you need help from a person, tap "Talk to a Human".',
-    askTopics: 'You can ask about menu/prices, opening hours, location, delivery, payment, reservations, or an order number (e.g. AUR-YYYYMMDD-0001).'
+    askTopics: 'You can ask about menu/prices, opening hours, location, delivery, payment, reservations, or an order status (order number + last 4 phone digits).'
   },
   ur: {
     msgRequired: 'پیغام درکار ہے۔',
-    invalidConversation: 'گفتگو کی شناخت درست نہیں ہے۔',
+    invalidConversation: 'گفتگو نہیں ملی۔',
     conversationNotFound: 'گفتگو نہیں ملی۔',
     tooManyRequests: 'درخواستیں بہت زیادہ ہیں۔ براہِ کرم تھوڑی دیر بعد دوبارہ کوشش کریں۔',
     tooManyMessages: 'آپ بہت تیزی سے پیغامات بھیج رہے ہیں۔ براہِ کرم تھوڑی دیر انتظار کریں۔',
@@ -94,13 +102,14 @@ const MESSAGES = {
     humanHandling: 'ریسٹورنٹ ٹیم کا ایک رکن اس گفتگو کو سنبھال رہا ہے۔ آپ کا پیغام موصول ہو گیا ہے۔',
     fallbackIntro: 'مجھے ابھی AI اسسٹنٹ سے رابطہ کرنے میں مسئلہ ہو رہا ہے، اس لیے میں ریسٹورنٹ کی محفوظ شدہ معلومات شیئر کر رہا/رہی ہوں (یہ AI جواب نہیں ہے)۔',
     orderStatus: (orderNo, status) => `آرڈر ${orderNo}: اسٹیٹس "${status}" ہے۔`,
-    orderNotFound: (orderNo) => `مجھے آرڈر ${orderNo} نہیں ملا۔ براہِ کرم آرڈر نمبر دوبارہ چیک کریں۔`,
+    orderNotFound: (orderNo) => `میں آرڈر ${orderNo} کی تصدیق نہیں کر سکا۔ براہِ کرم آرڈر نمبر اور اس آرڈر پر استعمال ہونے والے فون نمبر کے آخری 4 ہندسے چیک کریں۔`,
+    orderNeedVerify: (orderNo) => `آرڈر ${orderNo} چیک کرنے کے لیے براہِ کرم اس آرڈر پر استعمال ہونے والے فون نمبر کے آخری 4 ہندسے بھی بتائیں۔ رازداری کے لیے میں اس کے بغیر تصدیق نہیں کر سکتا/سکتی۔`,
     askHelp: 'اگر آپ کو کسی شخص کی مدد چاہیے تو "Talk to a Human" پر ٹیپ کریں۔',
-    askTopics: 'آپ مینو/قیمتوں، اوقاتِ کار، مقام، ڈیلیوری، ادائیگی، ریزرویشن، یا آرڈر نمبر (مثلاً AUR-YYYYMMDD-0001) کے بارے میں پوچھ سکتے ہیں۔'
+    askTopics: 'آپ مینو/قیمتوں، اوقاتِ کار، مقام، ڈیلیوری، ادائیگی، ریزرویشن، یا آرڈر اسٹیٹس (آرڈر نمبر + فون کے آخری 4 ہندسے) کے بارے میں پوچھ سکتے ہیں۔'
   },
   'ur-Latn': {
     msgRequired: 'Message zaroori hai.',
-    invalidConversation: 'Conversation ID durust nahi hai.',
+    invalidConversation: 'Conversation nahi mili.',
     conversationNotFound: 'Conversation nahi mili.',
     tooManyRequests: 'Requests bohat zyada hain. Barah-e-karam thori dair baad dobara koshish karein.',
     tooManyMessages: 'Aap bohat tezi se messages bhej rahe hain. Barah-e-karam thora intezar karein.',
@@ -109,13 +118,14 @@ const MESSAGES = {
     humanHandling: 'Restaurant team ka member is conversation ko handle kar raha hai. Aap ka message mil gaya hai.',
     fallbackIntro: 'Mujhe abhi AI assistant se rabta karne mein masla ho raha hai, is liye main restaurant ki saved details share kar raha/rahi hoon (ye AI jawab nahi hai).',
     orderStatus: (orderNo, status) => `Order ${orderNo}: status "${status}" hai.`,
-    orderNotFound: (orderNo) => `Mujhe order ${orderNo} nahi mila. Barah-e-karam order number dobara check karein.`,
+    orderNotFound: (orderNo) => `Main order ${orderNo} confirm nahi kar saka. Barah-e-karam order number aur us order par istemal hone wale phone number ke aakhri 4 digits check karein.`,
+    orderNeedVerify: (orderNo) => `Order ${orderNo} check karne ke liye us order par istemal hone wale phone number ke aakhri 4 digits bhi dein. Privacy ke liye main is ke baghair confirm nahi kar sakta/sakti.`,
     askHelp: 'Agar aap ko kisi insan ki madad chahiye to "Talk to a Human" par tap karein.',
-    askTopics: 'Aap menu/prices, opening hours, location, delivery, payment, reservation, ya order number (masalan AUR-YYYYMMDD-0001) ke baare mein pooch sakte hain.'
+    askTopics: 'Aap menu/prices, opening hours, location, delivery, payment, reservation, ya order status (order number + phone ke aakhri 4 digits) ke baare mein pooch sakte hain.'
   },
   ar: {
     msgRequired: 'الرسالة مطلوبة.',
-    invalidConversation: 'معرّف المحادثة غير صالح.',
+    invalidConversation: 'لم يتم العثور على المحادثة.',
     conversationNotFound: 'لم يتم العثور على المحادثة.',
     tooManyRequests: 'طلبات كثيرة جدًا. يرجى الانتظار قليلاً ثم المحاولة مرة أخرى.',
     tooManyMessages: 'أنت ترسل الرسائل بسرعة كبيرة. يرجى الانتظار قليلاً.',
@@ -124,13 +134,14 @@ const MESSAGES = {
     humanHandling: 'أحد أعضاء فريق المطعم يتولى هذه المحادثة. تم استلام رسالتك.',
     fallbackIntro: 'أواجه مشكلة في الوصول إلى مساعد الذكاء الاصطناعي الآن، لذلك سأشاركك معلومات مفيدة من بيانات المطعم المحفوظة (ليست إجابة من الذكاء الاصطناعي).',
     orderStatus: (orderNo, status) => `الطلب ${orderNo}: الحالة هي "${status}".`,
-    orderNotFound: (orderNo) => `لم أتمكن من العثور على الطلب ${orderNo}. يرجى التحقق من رقم الطلب.`,
+    orderNotFound: (orderNo) => `لم أتمكن من تأكيد الطلب ${orderNo}. يرجى التحقق من رقم الطلب وآخر 4 أرقام من رقم الهاتف المستخدم في ذلك الطلب.`,
+    orderNeedVerify: (orderNo) => `للتحقق من الطلب ${orderNo}، يرجى إرسال آخر 4 أرقام من رقم الهاتف المستخدم في ذلك الطلب. لحماية الخصوصية لا يمكنني التأكيد بدون ذلك.`,
     askHelp: 'إذا كنت بحاجة إلى مساعدة من شخص، اضغط على "Talk to a Human".',
-    askTopics: 'يمكنك السؤال عن القائمة/الأسعار، ساعات العمل، الموقع، التوصيل، الدفع، الحجز، أو رقم الطلب (مثل AUR-YYYYMMDD-0001).'
+    askTopics: 'يمكنك السؤال عن القائمة/الأسعار، ساعات العمل، الموقع، التوصيل، الدفع، الحجز، أو حالة الطلب (رقم الطلب + آخر 4 أرقام من الهاتف).'
   },
   ps: {
     msgRequired: 'پیغام اړین دی.',
-    invalidConversation: 'د خبرو اترو پېژند سم نه دی.',
+    invalidConversation: 'خبرې اترې ونه موندل شوې.',
     conversationNotFound: 'خبرې اترې ونه موندل شوې.',
     tooManyRequests: 'ډېرې غوښتنې شوې دي. مهرباني وکړئ لږ څه انتظار وکړئ او بیا هڅه وکړئ.',
     tooManyMessages: 'تاسو ډیر چټک پیغامونه لیږئ. مهرباني وکړئ لږ څه انتظار وکړئ.',
@@ -139,13 +150,14 @@ const MESSAGES = {
     humanHandling: 'د رستورانت ټیم یو غړی دا خبرې اترې اداره کوي. ستاسو پیغام ترلاسه شو.',
     fallbackIntro: 'اوس مهال د AI مرستیال سره اړیکه ستونزه لري، نو زه د رستورانت خوندي شوي معلومات شریکوم (دا د AI ځواب نه دی).',
     orderStatus: (orderNo, status) => `آرڈر ${orderNo}: حالت "${status}" دی.`,
-    orderNotFound: (orderNo) => `ما آرڈر ${orderNo} ونه موند. مهرباني وکړئ د آرڈر شمیره بیا وګورئ.`,
+    orderNotFound: (orderNo) => `ما آرڈر ${orderNo} تایید نه شو کړای. مهرباني وکړئ د آرډر شمیره او د دې آرډر لپاره کارول شوي تلیفون شمیرې وروستي 4 شمېرې وګورئ.`,
+    orderNeedVerify: (orderNo) => `د ${orderNo} آرډر د چک لپاره مهرباني وکړئ د هغې تلیفون شمیرې وروستي 4 شمېرې هم راکړئ چې په آرډر کې کارول شوې. د محرمیت لپاره پرته له دې تایید نشم کولی.`,
     askHelp: 'که تاسو د انسان مرسته غواړئ، "Talk to a Human" ته ټپ وکړئ.',
-    askTopics: 'تاسو د مینو/قیمتونو، د پرانیستلو ساعتونو، موقعیت، ډلیوري، تادیې، ریزرویشن، یا د آرډر شمیرې (لکه AUR-YYYYMMDD-0001) په اړه پوښتنه کولی شئ.'
+    askTopics: 'تاسو د مینو/قیمتونو، د پرانیستلو ساعتونو، موقعیت، ډلیوري، تادیې، ریزرویشن، یا د آرډر حالت (آرډر شمیره + د تلیفون وروستي 4 شمېرې) په اړه پوښتنه کولی شئ.'
   },
   hi: {
     msgRequired: 'संदेश आवश्यक है।',
-    invalidConversation: 'बातचीत आईडी मान्य नहीं है।',
+    invalidConversation: 'बातचीत नहीं मिली।',
     conversationNotFound: 'बातचीत नहीं मिली।',
     tooManyRequests: 'बहुत अधिक अनुरोध। कृपया थोड़ी देर बाद फिर कोशिश करें।',
     tooManyMessages: 'आप बहुत जल्दी संदेश भेज रहे हैं। कृपया थोड़ा इंतज़ार करें।',
@@ -154,13 +166,14 @@ const MESSAGES = {
     humanHandling: 'रेस्टोरेंट टीम का एक सदस्य इस बातचीत को संभाल रहा है। आपका संदेश मिल गया है।',
     fallbackIntro: 'मुझे अभी AI सहायक तक पहुँचने में समस्या हो रही है, इसलिए मैं रेस्टोरेंट की saved जानकारी साझा कर रहा/रही हूँ (यह AI उत्तर नहीं है)।',
     orderStatus: (orderNo, status) => `ऑर्डर ${orderNo}: स्थिति "${status}" है।`,
-    orderNotFound: (orderNo) => `मुझे ऑर्डर ${orderNo} नहीं मिला। कृपया ऑर्डर नंबर दोबारा जांचें।`,
+    orderNotFound: (orderNo) => `मैं ऑर्डर ${orderNo} की पुष्टि नहीं कर सका/सकी। कृपया ऑर्डर नंबर और उस ऑर्डर पर दिए गए फ़ोन नंबर के आखिरी 4 अंक जाँचें।`,
+    orderNeedVerify: (orderNo) => `ऑर्डर ${orderNo} जाँचने के लिए कृपया उस ऑर्डर पर दिए गए फ़ोन नंबर के आखिरी 4 अंक भी बताएं। गोपनीयता के लिए मैं इसके बिना पुष्टि नहीं कर सकता/सकती।`,
     askHelp: 'अगर आपको किसी व्यक्ति से मदद चाहिए, तो "Talk to a Human" पर टैप करें।',
-    askTopics: 'आप मेनू/कीमतों, खुलने के समय, स्थान, डिलीवरी, भुगतान, रिज़र्वेशन, या ऑर्डर नंबर (जैसे AUR-YYYYMMDD-0001) के बारे में पूछ सकते हैं।'
+    askTopics: 'आप मेनू/कीमतों, खुलने के समय, स्थान, डिलीवरी, भुगतान, रिज़र्वेशन, या ऑर्डर स्थिति (ऑर्डर नंबर + फ़ोन के आखिरी 4 अंक) के बारे में पूछ सकते हैं।'
   },
   fa: {
     msgRequired: 'پیام لازم است.',
-    invalidConversation: 'شناسه گفتگو معتبر نیست.',
+    invalidConversation: 'گفتگو پیدا نشد.',
     conversationNotFound: 'گفتگو پیدا نشد.',
     tooManyRequests: 'درخواست‌ها زیاد است. لطفاً کمی بعد دوباره تلاش کنید.',
     tooManyMessages: 'شما خیلی سریع پیام می‌فرستید. لطفاً کمی صبر کنید.',
@@ -169,9 +182,10 @@ const MESSAGES = {
     humanHandling: 'یکی از اعضای تیم رستوران این گفتگو را پاسخ می‌دهد. پیام شما دریافت شد.',
     fallbackIntro: 'در حال حاضر در اتصال به دستیار هوش مصنوعی مشکل دارم، بنابراین اطلاعات مفید را از داده‌های ذخیره‌شده رستوران می‌گویم (این پاسخ هوش مصنوعی نیست).',
     orderStatus: (orderNo, status) => `سفارش ${orderNo}: وضعیت "${status}" است.`,
-    orderNotFound: (orderNo) => `سفارش ${orderNo} پیدا نشد. لطفاً شماره سفارش را دوباره بررسی کنید.`,
+    orderNotFound: (orderNo) => `نتوانستم سفارش ${orderNo} را تأیید کنم. لطفاً شماره سفارش و ۴ رقم آخر شماره تلفنی که برای آن سفارش ثبت شده را بررسی کنید.`,
+    orderNeedVerify: (orderNo) => `برای بررسی سفارش ${orderNo}، لطفاً ۴ رقم آخر شماره تلفنی که برای آن سفارش ثبت شده را هم بفرستید. به دلایل حریم خصوصی بدون آن نمی‌توانم تأیید کنم.`,
     askHelp: 'اگر به کمک یک شخص نیاز دارید، روی "Talk to a Human" بزنید.',
-    askTopics: 'می‌توانید درباره منو/قیمت‌ها، ساعت کاری، آدرس، ارسال، پرداخت، رزرو یا شماره سفارش (مثلاً AUR-YYYYMMDD-0001) بپرسید.'
+    askTopics: 'می‌توانید درباره منو/قیمت‌ها، ساعت کاری، آدرس، ارسال، پرداخت، رزرو یا وضعیت سفارش (شماره سفارش + ۴ رقم آخر تلفن) بپرسید.'
   }
 };
 
@@ -185,23 +199,12 @@ function langBase(lang) {
   if (l.startsWith('fa')) return 'fa';
   if (l.startsWith('hi')) return 'hi';
   if (l.startsWith('en')) return 'en';
-  // Latin-script unknowns fall back to English for fixed UI/API strings.
   return 'en';
 }
 
 function pickMessages(lang) {
   const base = langBase(lang);
   return MESSAGES[base] || MESSAGES.en;
-}
-
-function isUnknownLang(lang) {
-  return !normalizeLangCode(lang);
-}
-
-async function getConversation(id) {
-  if (!isUuid(id)) return null;
-  const rows = await select('chat_conversations', 'select=*&id=eq.' + encodeURIComponent(id) + '&limit=1');
-  return Array.isArray(rows) && rows[0] ? rows[0] : null;
 }
 
 async function getMessages(conversationId, limit) {
@@ -213,32 +216,35 @@ async function getMessages(conversationId, limit) {
   return Array.isArray(rows) ? rows : [];
 }
 
-async function createConversation({ language, name, contact }) {
+async function createConversation({ language }) {
   const now = new Date().toISOString();
+  const conversationToken = generateToken();
   const rows = await insert('chat_conversations', [{
     detected_language: language || null,
-    customer_name: name || null,
-    customer_contact: contact || null,
+    customer_name: null,
+    customer_contact: null,
     status: 'ai',
     human_takeover: false,
     ai_enabled: true,
     last_message_at: now,
     created_at: now,
-    updated_at: now
+    updated_at: now,
+    access_token_hash: hashToken(conversationToken)
   }]);
-  return Array.isArray(rows) ? rows[0] : rows;
+  const conv = Array.isArray(rows) ? rows[0] : rows;
+  return { conv, conversationToken };
 }
 
 function faqFallback(knowledge, userMessage, lang) {
-  // Honest, non-AI fallback from real DB/config.
   const f = knowledge.facts;
   const msg = String(userMessage || '').toLowerCase();
   const m = pickMessages(lang);
   const lines = [];
   lines.push(m.fallbackIntro);
   if (knowledge.orderStatus && knowledge.orderStatus.found) {
-    // Privacy: only the status is shown, never personal order details.
     lines.push(`\n${m.orderStatus(knowledge.orderNo, knowledge.orderStatus.status)}`);
+  } else if (knowledge.orderNo && knowledge.orderVerificationRequired) {
+    lines.push(`\n${m.orderNeedVerify(knowledge.orderNo)}`);
   } else if (knowledge.orderNo && knowledge.orderStatus && !knowledge.orderStatus.found) {
     lines.push(`\n${m.orderNotFound(knowledge.orderNo)}`);
   } else if (/\b(hour|open|close|time|timing|وقت|کھلا|بند|ساعت|وخت|کله|خلاص|ساعات|متى)\b/i.test(msg)) {
@@ -256,8 +262,6 @@ function faqFallback(knowledge, userMessage, lang) {
     if (avail.length) {
       lines.push('');
       avail.forEach(item => lines.push(`- ${item.name} — Rs. ${item.price}`));
-    } else {
-      lines.push('');
     }
   } else {
     lines.push(`\n${m.askTopics}`);
@@ -274,7 +278,7 @@ module.exports = async function handler(req, res) {
 
   try {
     const ip = getClientIp(req);
-    const rl = rateLimit('chat:' + ip, 30, 60 * 1000); // 30 req/min per IP
+    const rl = rateLimit('chat:' + ip, 30, 60 * 1000);
     if (!rl.ok) {
       return send(res, 429, { error: MESSAGES.en.tooManyRequests, limitReached: true });
     }
@@ -284,8 +288,9 @@ module.exports = async function handler(req, res) {
 
     if (action === 'history' || action === 'status') {
       const conversationId = cleanText(body.conversationId, 80);
-      if (!isUuid(conversationId)) return send(res, 400, { error: MESSAGES.en.invalidConversation });
-      const conv = await getConversation(conversationId);
+      const conversationToken = body.conversationToken;
+      if (!isUuid(conversationId)) return send(res, 404, { error: MESSAGES.en.conversationNotFound });
+      const conv = await getConversationForToken(conversationId, conversationToken);
       if (!conv) return send(res, 404, { error: MESSAGES.en.conversationNotFound });
       const messages = action === 'history' ? await getMessages(conversationId, 60) : await getMessages(conversationId, 40);
       return send(res, 200, {
@@ -299,44 +304,41 @@ module.exports = async function handler(req, res) {
       });
     }
 
-    // action === message
     const message = cleanText(body.message, 1200);
     const preliminaryLang = detectLanguage(message);
     const requestedLang = normalizeLangCode(body.language);
     if (!message) return send(res, 400, { error: pickMessages(requestedLang || preliminaryLang).msgRequired });
 
-    const msgRl = rateLimit('chatmsg:' + ip, 12, 60 * 1000); // 12 messages/min
+    const msgRl = rateLimit('chatmsg:' + ip, 12, 60 * 1000);
     if (!msgRl.ok) {
       return send(res, 429, { error: pickMessages(requestedLang || preliminaryLang).tooManyMessages, limitReached: true });
     }
 
     let conversationId = cleanText(body.conversationId, 80);
-    const customerName = cleanText(body.customerName, 80) || null;
-    const customerContact = cleanText(body.customerContact, 120) || null;
+    const conversationToken = body.conversationToken;
 
     let conv = null;
+    let newConversationToken = '';
     if (conversationId && isUuid(conversationId)) {
-      conv = await getConversation(conversationId);
+      conv = await getConversationForToken(conversationId, conversationToken);
+      if (!conv) return send(res, 404, { error: pickMessages(requestedLang || preliminaryLang).conversationNotFound });
     }
 
-    // Resolve effective language: latest message hint -> previous conversation -> request hint.
     const effectiveLang = normalizeLangCode(preliminaryLang || (conv && conv.detected_language) || requestedLang || '');
 
     if (!conv) {
-      conv = await createConversation({ language: effectiveLang || null, name: customerName, contact: customerContact });
+      const created = await createConversation({ language: effectiveLang || null });
+      conv = created.conv;
       conversationId = conv.id;
+      newConversationToken = created.conversationToken;
     } else {
       conversationId = conv.id;
-      // update language/name/contact if newly provided
       const patch = { last_message_at: new Date().toISOString(), updated_at: new Date().toISOString() };
       if (!conv.detected_language && effectiveLang) patch.detected_language = effectiveLang;
-      if (customerName && !conv.customer_name) patch.customer_name = customerName;
-      if (customerContact && !conv.customer_contact) patch.customer_contact = customerContact;
       await update('chat_conversations', 'id=eq.' + encodeURIComponent(conversationId), patch).catch(() => null);
       conv = Object.assign({}, conv, patch);
     }
 
-    // Store customer message (use best-known language for this turn).
     const customerLang = effectiveLang || normalizeLangCode(conv.detected_language) || '';
     await insert('chat_messages', [{
       conversation_id: conversationId,
@@ -346,7 +348,6 @@ module.exports = async function handler(req, res) {
       created_at: new Date().toISOString()
     }]);
 
-    // If human takeover / AI disabled, do not call AI.
     if (conv.human_takeover || conv.status === 'human' || conv.status === 'waiting_human' || conv.ai_enabled === false) {
       const msgPack = pickMessages(customerLang || conv.detected_language);
       const notice = (conv.status === 'waiting_human') ? msgPack.waitingHuman : msgPack.humanHandling;
@@ -359,6 +360,7 @@ module.exports = async function handler(req, res) {
       }]).catch(() => null);
       return send(res, 200, {
         conversationId,
+        conversationToken: newConversationToken || undefined,
         reply: notice,
         detectedLanguage: customerLang || conv.detected_language || null,
         dir: langDir(customerLang || conv.detected_language),
@@ -369,7 +371,6 @@ module.exports = async function handler(req, res) {
       });
     }
 
-    // Build knowledge (real DB/config) and generate AI reply.
     const knowledge = await buildKnowledge(message);
     const history = await getMessages(conversationId, 20);
     const aiMessages = history
@@ -386,7 +387,6 @@ module.exports = async function handler(req, res) {
       modelDetectedLanguage = normalizeLangCode(aiResult && aiResult.detectedLanguage);
       if (!replyText) throw new Error('Empty AI response');
     } catch (err) {
-      // Honest fallback when AI is down/limited/misconfigured.
       fallback = true;
       const msg = String(err && err.message || '').toLowerCase();
       limitReached = (err && (err.status === 429 || err.status === 503)) || /quota|rate|limit|too many/.test(msg);
@@ -411,6 +411,7 @@ module.exports = async function handler(req, res) {
 
     return send(res, 200, {
       conversationId,
+      conversationToken: newConversationToken || undefined,
       reply: replyText,
       detectedLanguage: finalLang || null,
       dir: langDir(finalLang),
@@ -421,17 +422,11 @@ module.exports = async function handler(req, res) {
       limitReached
     });
   } catch (err) {
-    console.error('[chatbot] /api/chat error', err);
-    // Best-effort language for the error response.
+    logSafe('chat_error', { statusCode: 500, type: err && err.name ? err.name : 'Error' });
     let errLang = '';
     try {
       const body = safeJsonBody(req);
       errLang = detectLanguage(cleanText(body && body.message, 1200)) || normalizeLangCode(body && body.language) || '';
-      const cid = cleanText(body && body.conversationId, 80);
-      if (!errLang && isUuid(cid)) {
-        const conv = await getConversation(cid);
-        errLang = (conv && conv.detected_language) || '';
-      }
     } catch (_) {}
     return send(res, 500, { error: pickMessages(errLang).serviceUnavailable });
   }

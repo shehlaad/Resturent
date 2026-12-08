@@ -69,15 +69,36 @@ function extractOrderNo(text) {
   return m ? m[1].toUpperCase() : null;
 }
 
-async function getOrderStatus(orderNo) {
+function extractPhoneLast4(text) {
+  const s = String(text || '');
+  // Prefer explicit "last 4 digits" phrasing, else accept a standalone 4-digit token.
+  const labeled = s.match(/(?:last\s*4\s*(?:digits)?|last\s*four\s*(?:digits)?|آخری\s*4\s*ہندسے|آخری\s*چار\s*ہندسے|last\s*digits?)\D{0,12}(\d{4})\b/i);
+  if (labeled) return labeled[1];
+  const standalone = s.match(/(?<!\d)(\d{4})(?!\d)/);
+  return standalone ? standalone[1] : '';
+}
+
+function normalizePhoneDigits(value) {
+  return String(value || '').replace(/\D/g, '');
+}
+
+async function getOrderStatus(orderNo, phoneLast4) {
   if (!orderNo) return null;
+  if (!phoneLast4) return { found: false, verificationRequired: true };
   try {
-    // Privacy: fetch and return ONLY the status. Do not select or expose the
-    // customer's name, phone, address, ordered items, total, payment method,
-    // order type, or timestamps.
-    const rows = await select('orders', 'select=status&order_no=eq.' + encodeURIComponent(orderNo) + '&limit=1');
+    // Privacy: only fetch status + customer_phone for verification.
+    // Never expose name, phone, address, items, totals, or timestamps.
+    const rows = await select(
+      'orders',
+      'select=status,customer_phone&order_no=eq.' + encodeURIComponent(orderNo) + '&limit=1'
+    );
     const o = Array.isArray(rows) ? rows[0] : null;
     if (!o) return { found: false };
+    const phoneDigits = normalizePhoneDigits(o.customer_phone);
+    if (!phoneDigits || phoneDigits.length < 4 || phoneDigits.slice(-4) !== String(phoneLast4)) {
+      // Same generic answer as not found (no existence leak).
+      return { found: false };
+    }
     return { found: true, status: o.status };
   } catch (e) {
     return { found: false, error: true };
@@ -89,7 +110,8 @@ async function buildKnowledge(userMessage) {
   const menu = await getMenu();
   const deliveryFee = settings.delivery_fee != null ? Number(settings.delivery_fee) : RESTAURANT_FACTS.deliveryFee;
   const orderNo = extractOrderNo(userMessage);
-  const orderStatus = orderNo ? await getOrderStatus(orderNo) : null;
+  const phoneLast4 = extractPhoneLast4(userMessage);
+  const orderStatus = orderNo ? await getOrderStatus(orderNo, phoneLast4) : null;
 
   const menuLines = menu.map(m => {
     const flags = [m.veg ? 'veg' : '', m.spicy ? 'spicy' : '', m.halal ? 'halal' : '', m.featured ? 'featured' : ''].filter(Boolean).join(', ');
@@ -103,8 +125,9 @@ async function buildKnowledge(userMessage) {
     menuText: menuLines.join('\n'),
     hoursText: formatHours(),
     orderStatus,
-    orderNo
+    orderNo,
+    orderVerificationRequired: Boolean(orderNo && !phoneLast4)
   };
 }
 
-module.exports = { buildKnowledge, RESTAURANT_FACTS, extractOrderNo };
+module.exports = { buildKnowledge, RESTAURANT_FACTS, extractOrderNo, extractPhoneLast4 };
