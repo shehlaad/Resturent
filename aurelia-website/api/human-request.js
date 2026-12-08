@@ -1,11 +1,22 @@
-const { select, insert, update } = require('./_lib/supabase-admin');
-const { cleanText, isUuid, getClientIp, rateLimit, safeJsonBody } = require('./_lib/validate');
+const { insert, update } = require('./_lib/supabase-admin');
+const { cleanText, getClientIp, rateLimit, safeJsonBody, isUuid } = require('./_lib/validate');
+const { getConversationForToken } = require('./_lib/chat-auth');
 
 function send(res, status, body) {
   res.status(status);
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
   res.setHeader('Cache-Control', 'no-store');
   res.end(JSON.stringify(body));
+}
+
+function logSafe(event, meta) {
+  const parts = { event };
+  if (meta && typeof meta === 'object') {
+    if (meta.statusCode != null) parts.statusCode = meta.statusCode;
+    if (meta.type) parts.type = String(meta.type);
+    if (meta.conversationId && isUuid(meta.conversationId)) parts.conversationId = meta.conversationId;
+  }
+  console.error('[chatbot]', JSON.stringify(parts));
 }
 
 const HUMAN_WAIT_MESSAGES = {
@@ -42,39 +53,33 @@ module.exports = async function handler(req, res) {
 
     const body = safeJsonBody(req);
     const conversationId = cleanText(body.conversationId, 80);
-    const name = cleanText(body.customerName, 80) || null;
-    const contact = cleanText(body.customerContact, 120) || null;
-    if (!isUuid(conversationId)) return send(res, 400, { error: 'Invalid conversation id.' });
+    const conversationToken = body.conversationToken;
 
-    const rows = await select('chat_conversations', 'select=*&id=eq.' + encodeURIComponent(conversationId) + '&limit=1');
-    const conv = Array.isArray(rows) && rows[0] ? rows[0] : null;
+    const conv = await getConversationForToken(conversationId, conversationToken);
     if (!conv) return send(res, 404, { error: 'Conversation not found.' });
 
     const now = new Date().toISOString();
-    const patch = {
+    // Data minimization: do not store name/contact.
+    await update('chat_conversations', 'id=eq.' + encodeURIComponent(conv.id), {
       status: 'waiting_human',
       human_takeover: true,
       ai_enabled: false,
       updated_at: now,
       last_message_at: now
-    };
-    if (name && !conv.customer_name) patch.customer_name = name;
-    if (contact && !conv.customer_contact) patch.customer_contact = contact;
-
-    await update('chat_conversations', 'id=eq.' + encodeURIComponent(conversationId), patch);
+    });
 
     const msg = humanWaitMessage(conv.detected_language);
     await insert('chat_messages', [{
-      conversation_id: conversationId,
+      conversation_id: conv.id,
       sender_type: 'system',
       message_text: msg,
       detected_language: conv.detected_language || null,
       created_at: now
     }]);
 
-    return send(res, 200, { ok: true, conversationId, status: 'waiting_human', humanTakeover: true, aiEnabled: false, message: msg });
+    return send(res, 200, { ok: true, conversationId: conv.id, status: 'waiting_human', humanTakeover: true, aiEnabled: false, message: msg });
   } catch (err) {
-    console.error('[chatbot] /api/human-request error', err);
+    logSafe('human_request_error', { statusCode: 500, type: err && err.name ? err.name : 'Error' });
     return send(res, 500, { error: 'Could not request human support right now. Please try again.' });
   }
 };

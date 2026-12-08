@@ -48,5 +48,11 @@
         { "key": "X-Robots-Tag", "value": "noindex, nofollow, noarchive" }
       ]
     }
+  ],
+  "crons": [
+    {
+      "path": "/api/cron-cleanup",
+      "schedule": "15 3 * * *"
+    }
   ]
 }

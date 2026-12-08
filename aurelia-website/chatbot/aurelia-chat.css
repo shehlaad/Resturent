@@ -143,13 +143,35 @@
 @keyframes aur-chat-bounce { 0%,80%,100% { transform: translateY(0); opacity: .35; } 40% { transform: translateY(-4px); opacity: 1; } }
 
 .aur-chat-footer { padding: 10px 12px 12px; border-top: 1px solid var(--aur-chat-border); background: #161618; }
-.aur-chat-actions-row { display: flex; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
+.aur-chat-actions-row { display: flex; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; align-items: center; }
 .aur-chat-action-btn {
   background: transparent; color: var(--aur-chat-gold-light); border: 1px solid var(--aur-chat-border);
   border-radius: 999px; padding: 6px 10px; font-size: 12px; cursor: pointer;
 }
 .aur-chat-action-btn:hover { background: rgba(201,162,77,.1); }
 .aur-chat-action-btn:disabled { opacity: .55; cursor: default; }
+.aur-chat-action-btn.is-danger { color: #e8b0b0; border-color: rgba(212,106,106,.35); }
+.aur-chat-action-btn.is-danger:hover { background: rgba(212,106,106,.08); }
+.aur-chat-msg-actions { margin-top: 6px; }
+.aur-chat-msg-delete {
+  background: transparent; border: none; color: #9a948a; font-size: 11px; cursor: pointer; padding: 0;
+  text-decoration: underline; text-underline-offset: 2px;
+}
+.aur-chat-msg-delete:hover { color: #e8b0b0; }
+.aur-chat-msg.is-user .aur-chat-msg-delete { color: rgba(26,20,5,.65); }
+.aur-chat-msg.is-user .aur-chat-msg-delete:hover { color: #5a1a1a; }
+.aur-chat-privacy {
+  margin-bottom: 10px; padding: 10px 12px; border-radius: 12px;
+  background: rgba(201,162,77,.06); border: 1px solid rgba(201,162,77,.18);
+  color: #d8cfbf; font-size: 12px; line-height: 1.55;
+}
+.aur-chat-privacy p { margin: 0 0 8px 0; }
+.aur-chat-privacy a { color: var(--aur-chat-gold-light); }
+.aur-chat-privacy-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.aur-chat-privacy-dismiss {
+  background: transparent; color: var(--aur-chat-gold-light); border: 1px solid var(--aur-chat-border);
+  border-radius: 999px; padding: 5px 10px; font-size: 12px; cursor: pointer;
+}
 
 .aur-chat-input-row { display: flex; gap: 8px; align-items: flex-end; }
 .aur-chat-input {
