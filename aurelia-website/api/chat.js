@@ -281,6 +281,9 @@ function logTimings(event, meta) {
   const parts = { event };
   if (meta && typeof meta === 'object') {
     if (meta.statusCode != null) parts.statusCode = meta.statusCode;
+    if (meta.provider) parts.provider = truncateLog(meta.provider, 40);
+    if (meta.model) parts.model = truncateLog(meta.model, 80);
+    if (meta.attempts != null) parts.attempts = meta.attempts;
     if (meta.dbMs != null) parts.dbMs = meta.dbMs;
     if (meta.aiMs != null) parts.aiMs = meta.aiMs;
     if (meta.totalMs != null) parts.totalMs = meta.totalMs;
@@ -477,11 +480,13 @@ module.exports = async function handler(req, res) {
     let limitReached = false;
     let modelDetectedLanguage = '';
     let aiFailure = null;
+    let aiMeta = null;
 
     try {
       const aiResult = await generateReply({ messages: aiMessages, knowledge });
-      aiMs = (aiResult && aiResult.meta && aiResult.meta.aiMs) || 0;
-      statusCode = (aiResult && aiResult.meta && aiResult.meta.statusCode) || 200;
+      aiMeta = (aiResult && aiResult.meta) || null;
+      aiMs = (aiMeta && aiMeta.aiMs) || 0;
+      statusCode = (aiMeta && aiMeta.statusCode) || 200;
       replyText = aiResult && typeof aiResult.reply === 'string' ? aiResult.reply.trim() : '';
       modelDetectedLanguage = normalizeLangCode(aiResult && aiResult.detectedLanguage);
       if (!replyText) {
@@ -551,7 +556,14 @@ module.exports = async function handler(req, res) {
         type: aiFailure.type
       });
     } else {
-      logTimings('chat_ok', { statusCode: statusCode || 200, dbMs, aiMs, totalMs: Date.now() - totalStart, fallback: fallback || undefined });
+      const retryOrFallbackUsed = !!(aiMeta && (aiMeta.usedFallback || (aiMeta.attempts && aiMeta.attempts > 1)));
+      const okMeta = { statusCode: statusCode || 200, dbMs, aiMs, totalMs: Date.now() - totalStart, fallback: fallback || undefined };
+      if (retryOrFallbackUsed) {
+        okMeta.provider = aiMeta.provider;
+        okMeta.model = aiMeta.model;
+        okMeta.attempts = aiMeta.attempts;
+      }
+      logTimings('chat_ok', okMeta);
     }
 
     return send(res, 200, {
