@@ -310,6 +310,7 @@
     input.rows = 1;
     input.placeholder = 'Type your message...';
     input.setAttribute('aria-label', 'Message');
+    input.setAttribute('dir', 'auto');
     var sendBtn = el('button', 'aur-chat-send');
     sendBtn.type = 'button';
     sendBtn.setAttribute('aria-label', 'Send message');
@@ -344,9 +345,8 @@
   function addMessage(ui, opts) {
     var row = el('div', 'aur-chat-msg ' + (opts.kind === 'user' ? 'is-user' : opts.kind === 'admin' ? 'is-admin' : opts.kind === 'system' ? 'is-system' : 'is-bot'));
     var bubble = el('div', 'aur-chat-bubble');
-    var msgDir = opts.dir || (detectDir(opts.text) === 'rtl' ? 'rtl' : 'ltr');
-    row.setAttribute('dir', msgDir);
-    bubble.setAttribute('dir', msgDir);
+    // Widget layout stays LTR. Only the message TEXT gets RTL for Arabic-script content.
+    var rtlText = detectDir(opts.text) === 'rtl';
     if (opts.senderLabel) {
       var sender = el('div', 'aur-chat-sender');
       sender.textContent = opts.senderLabel;
@@ -354,6 +354,8 @@
     }
     var text = el('div', 'aur-chat-text');
     text.textContent = escapeText(opts.text);
+    if (rtlText) text.setAttribute('dir', 'rtl');
+    else text.setAttribute('dir', 'ltr');
     bubble.appendChild(text);
     var meta = el('div', 'aur-chat-meta');
     meta.textContent = opts.time || nowTime();
@@ -385,7 +387,11 @@
     if (open) setTimeout(function () { ui.input.focus(); }, 100);
   }
 
-  function setDirection(ui, dir) { ui.root.setAttribute('dir', dir === 'rtl' ? 'rtl' : 'ltr'); }
+  function setDirection(ui, dir) {
+    // Intentionally no-op: widget frame must always remain LTR.
+    // Text direction is handled per message text element only.
+    void ui; void dir;
+  }
 
   async function api(path, payload) {
     var res = await fetch(path, {
@@ -436,7 +442,7 @@
 
     function showWelcomeIfNeeded() {
       if (welcomed || ui.body.children.length > 0) return;
-      addMessage(ui, { kind: 'bot', text: strings().welcome, time: nowTime(), dir: langToDir(currentLang) === 'rtl' ? 'rtl' : 'ltr' });
+      addMessage(ui, { kind: 'bot', text: strings().welcome, time: nowTime() });
       welcomed = true;
       lastRenderedCount = ui.body.children.length;
     }
@@ -450,11 +456,6 @@
       ui.privacyText.textContent = s.privacy;
       ui.privacyLink.textContent = s.privacyLink;
       ui.privacyOk.textContent = s.privacyOk;
-      if (langToDir(currentLang) === 'rtl') {
-        ui.privacy.setAttribute('dir', 'rtl');
-      } else {
-        ui.privacy.setAttribute('dir', 'ltr');
-      }
     }
 
     function showPrivacyNoticeIfNeeded() {
@@ -528,7 +529,7 @@
           handleMissingConversation();
           return;
         }
-        addMessage(ui, { kind: 'system', text: (err && err.message) ? err.message : s.deleteFailed, time: nowTime(), dir: langToDir(currentLang) === 'rtl' ? 'rtl' : 'ltr' });
+        addMessage(ui, { kind: 'system', text: (err && err.message) ? err.message : s.deleteFailed, time: nowTime() });
       } finally {
         busy = false;
       }
@@ -540,13 +541,11 @@
       (messages || []).forEach(function (m) {
         var kind = m.sender_type === 'customer' ? 'user' : (m.sender_type === 'admin' ? 'admin' : (m.sender_type === 'system' ? 'system' : 'bot'));
         var label = m.sender_type === 'admin' ? s.team : (m.sender_type === 'ai' ? '' : '');
-        var dir = langToDir(m.detected_language) === 'rtl' || detectDir(m.message_text) === 'rtl' ? 'rtl' : 'ltr';
         addMessage(uiRef, {
           kind: kind,
           text: m.message_text,
           senderLabel: label,
           time: m.created_at ? formatTime(m.created_at) : nowTime(),
-          dir: dir,
           messageId: m.id,
           canDelete: m.sender_type === 'customer' && !!m.id,
           deleteLabel: s.deleteMsg,
@@ -565,7 +564,6 @@
         }
         if (data && data.detectedLanguage) {
           currentLang = data.detectedLanguage;
-          setDirection(ui, langToDir(data.detectedLanguage));
           applyUiLanguage();
         }
         if (data && (data.humanTakeover || data.status === 'human' || data.status === 'waiting_human')) {
@@ -595,9 +593,7 @@
       var text = String(ui.input.value || '').trim();
       if (!text || busy) return;
 
-      if (detectDir(text) === 'rtl') setDirection(ui, 'rtl');
-
-      addMessage(ui, { kind: 'user', text: text, time: nowTime(), dir: detectDir(text) === 'rtl' ? 'rtl' : 'ltr' });
+      addMessage(ui, { kind: 'user', text: text, time: nowTime() });
       ui.input.value = '';
       ui.input.style.height = 'auto';
       busy = true;
@@ -622,8 +618,6 @@
           setConversationToken(conversationToken);
         }
         if (data.detectedLanguage) currentLang = data.detectedLanguage;
-        if (data.dir) setDirection(ui, data.dir);
-        else if (data.detectedLanguage) setDirection(ui, langToDir(data.detectedLanguage));
         applyUiLanguage();
         if (data.humanTakeover || data.status === 'waiting_human' || data.status === 'human') {
           setHumanMode(true);
@@ -632,16 +626,16 @@
         }
         var reply = data.reply || strings().replyFallback;
         var kind = data.fallback ? 'system' : 'bot';
-        addMessage(ui, { kind: kind, text: reply, time: nowTime(), dir: langToDir(data.detectedLanguage || currentLang) === 'rtl' || detectDir(reply) === 'rtl' ? 'rtl' : 'ltr' });
+        addMessage(ui, { kind: kind, text: reply, time: nowTime() });
         lastRenderedCount = ui.body.children.length;
         // Refresh from server so user messages get IDs (enables single-message delete).
         fetchHistory(true);
       } catch (err) {
         if (err && err.status === 404) {
           handleMissingConversation();
-          addMessage(ui, { kind: 'system', text: strings().genericErr, time: nowTime(), dir: langToDir(currentLang) === 'rtl' ? 'rtl' : 'ltr' });
+          addMessage(ui, { kind: 'system', text: strings().genericErr, time: nowTime() });
         } else {
-          addMessage(ui, { kind: 'system', text: (err && err.message) ? err.message : strings().genericErr, time: nowTime(), dir: langToDir(currentLang) === 'rtl' ? 'rtl' : 'ltr' });
+          addMessage(ui, { kind: 'system', text: (err && err.message) ? err.message : strings().genericErr, time: nowTime() });
         }
       } finally {
         busy = false;
@@ -653,7 +647,7 @@
 
     async function requestHuman() {
       if (!conversationId || !conversationToken) {
-        addMessage(ui, { kind: 'system', text: strings().askFirst, time: nowTime(), dir: langToDir(currentLang) === 'rtl' ? 'rtl' : 'ltr' });
+        addMessage(ui, { kind: 'system', text: strings().askFirst, time: nowTime() });
         return;
       }
       ui.humanBtn.disabled = true;
@@ -661,7 +655,7 @@
         var data = await api('/api/human-request', { conversationId: conversationId, conversationToken: conversationToken });
         setHumanMode(true);
         var msg = (data && data.message) ? data.message : strings().humanRequested;
-        addMessage(ui, { kind: 'system', text: msg, time: nowTime(), dir: langToDir(currentLang) === 'rtl' || detectDir(msg) === 'rtl' ? 'rtl' : 'ltr' });
+        addMessage(ui, { kind: 'system', text: msg, time: nowTime() });
         lastRenderedCount = ui.body.children.length;
       } catch (err) {
         if (err && err.status === 404) {
@@ -669,7 +663,7 @@
           return;
         }
         ui.humanBtn.disabled = false;
-        addMessage(ui, { kind: 'system', text: (err && err.message) ? err.message : strings().humanReqFailed, time: nowTime(), dir: langToDir(currentLang) === 'rtl' ? 'rtl' : 'ltr' });
+        addMessage(ui, { kind: 'system', text: (err && err.message) ? err.message : strings().humanReqFailed, time: nowTime() });
       }
     }
 
@@ -677,7 +671,7 @@
       var s = strings();
       if (!conversationId || !conversationToken) {
         resetWidgetAfterDelete();
-        addMessage(ui, { kind: 'system', text: s.deleted, time: nowTime(), dir: langToDir(currentLang) === 'rtl' ? 'rtl' : 'ltr' });
+        addMessage(ui, { kind: 'system', text: s.deleted, time: nowTime() });
         return;
       }
       if (!window.confirm(s.deleteConfirm)) return;
@@ -689,14 +683,14 @@
           conversationToken: conversationToken
         });
         resetWidgetAfterDelete();
-        addMessage(ui, { kind: 'system', text: s.deleted, time: nowTime(), dir: langToDir(currentLang) === 'rtl' ? 'rtl' : 'ltr' });
+        addMessage(ui, { kind: 'system', text: s.deleted, time: nowTime() });
       } catch (err) {
         if (err && err.status === 404) {
           resetWidgetAfterDelete();
-          addMessage(ui, { kind: 'system', text: s.deleted, time: nowTime(), dir: langToDir(currentLang) === 'rtl' ? 'rtl' : 'ltr' });
+          addMessage(ui, { kind: 'system', text: s.deleted, time: nowTime() });
           return;
         }
-        addMessage(ui, { kind: 'system', text: (err && err.message) ? err.message : s.deleteFailed, time: nowTime(), dir: langToDir(currentLang) === 'rtl' ? 'rtl' : 'ltr' });
+        addMessage(ui, { kind: 'system', text: (err && err.message) ? err.message : s.deleteFailed, time: nowTime() });
       } finally {
         busy = false;
       }
@@ -739,7 +733,6 @@
     ui.input.addEventListener('input', function () {
       ui.input.style.height = 'auto';
       ui.input.style.height = Math.min(ui.input.scrollHeight, 120) + 'px';
-      if (detectDir(ui.input.value) === 'rtl') setDirection(ui, 'rtl');
     });
 
     // Initial state
