@@ -271,6 +271,11 @@ function faqFallback(knowledge, userMessage, lang) {
   return lines.join('\n');
 }
 
+function truncateLog(value, max) {
+  const s = String(value == null ? '' : value);
+  return s.length > max ? s.slice(0, max) : s;
+}
+
 function logTimings(event, meta) {
   // Never log message text, names, phone numbers, tokens, or keys.
   const parts = { event };
@@ -286,9 +291,15 @@ function logTimings(event, meta) {
 }
 
 function logErrorSafe(meta) {
+  // Never log message text, names, phone numbers, tokens, or keys.
   const parts = { event: 'chat_error' };
   if (meta && typeof meta === 'object') {
     if (meta.statusCode != null) parts.statusCode = meta.statusCode;
+    if (meta.step) parts.step = truncateLog(meta.step, 40);
+    if (meta.reason) parts.reason = truncateLog(meta.reason, 100);
+    if (meta.providerStatus != null) parts.providerStatus = meta.providerStatus;
+    if (meta.geminiStatus) parts.geminiStatus = truncateLog(meta.geminiStatus, 100);
+    if (meta.geminiMessage) parts.geminiMessage = truncateLog(meta.geminiMessage, 200);
     if (meta.dbMs != null) parts.dbMs = meta.dbMs;
     if (meta.aiMs != null) parts.aiMs = meta.aiMs;
     if (meta.totalMs != null) parts.totalMs = meta.totalMs;
@@ -425,11 +436,19 @@ module.exports = async function handler(req, res) {
     }
 
     // AI path: run DB reads in parallel (knowledge + history). Save customer message in parallel with AI call.
+    let knowledge;
+    let history;
     const dbStartReads = Date.now();
-    const [knowledge, history] = await Promise.all([
-      buildKnowledge(message),
-      getMessages(conversationId, 20)
-    ]);
+    try {
+      [knowledge, history] = await Promise.all([
+        buildKnowledge(message),
+        getMessages(conversationId, 20)
+      ]);
+    } catch (err) {
+      if (err && !err.step) err.step = 'knowledge';
+      if (err && !err.reason) err.reason = 'db_read_failed';
+      throw err;
+    }
     dbMs += Date.now() - dbStartReads;
 
     // Build AI context from previous messages + current message (do not wait for customer-message insert).
@@ -457,6 +476,7 @@ module.exports = async function handler(req, res) {
     let fallback = false;
     let limitReached = false;
     let modelDetectedLanguage = '';
+    let aiFailure = null;
 
     try {
       const aiResult = await generateReply({ messages: aiMessages, knowledge });
@@ -464,7 +484,14 @@ module.exports = async function handler(req, res) {
       statusCode = (aiResult && aiResult.meta && aiResult.meta.statusCode) || 200;
       replyText = aiResult && typeof aiResult.reply === 'string' ? aiResult.reply.trim() : '';
       modelDetectedLanguage = normalizeLangCode(aiResult && aiResult.detectedLanguage);
-      if (!replyText) throw new Error('Empty AI response');
+      if (!replyText) {
+        const e = new Error('Empty AI response');
+        e.step = 'parse_reply';
+        e.reason = 'empty_reply';
+        e.status = 502;
+        e.providerStatus = 502;
+        throw e;
+      }
     } catch (err) {
       fallback = true;
       statusCode = (err && err.status) || 500;
@@ -474,6 +501,15 @@ module.exports = async function handler(req, res) {
       // Short friendly fallback in the customer's language, offering Talk to a Human.
       const msgPack = pickMessages(customerLang || conv.detected_language);
       replyText = msgPack.serviceUnavailable;
+      aiFailure = {
+        statusCode,
+        step: (err && err.step) || 'ai_call',
+        reason: (err && err.reason) || ((err && err.status) ? `http_${err.status}` : 'ai_failed'),
+        providerStatus: (err && (err.providerStatus != null ? err.providerStatus : err.status)) || 0,
+        geminiStatus: err && err.geminiStatus ? String(err.geminiStatus) : '',
+        geminiMessage: err && err.geminiMessage ? String(err.geminiMessage) : '',
+        type: err && err.name ? String(err.name) : 'Error'
+      };
     }
 
     // Ensure customer message save finished before we save AI reply / update conversation.
@@ -500,7 +536,23 @@ module.exports = async function handler(req, res) {
     ]);
     dbMs += Date.now() - dbStartSaveAi;
 
-    logTimings('chat_ok', { statusCode: statusCode || 200, dbMs, aiMs, totalMs: Date.now() - totalStart, fallback: fallback || undefined });
+    if (aiFailure) {
+      // AI step failed and service-unavailable fallback was sent.
+      logErrorSafe({
+        statusCode: aiFailure.statusCode,
+        step: aiFailure.step,
+        reason: aiFailure.reason,
+        providerStatus: aiFailure.providerStatus,
+        geminiStatus: aiFailure.geminiStatus,
+        geminiMessage: aiFailure.geminiMessage,
+        dbMs,
+        aiMs,
+        totalMs: Date.now() - totalStart,
+        type: aiFailure.type
+      });
+    } else {
+      logTimings('chat_ok', { statusCode: statusCode || 200, dbMs, aiMs, totalMs: Date.now() - totalStart, fallback: fallback || undefined });
+    }
 
     return send(res, 200, {
       conversationId,
@@ -516,7 +568,18 @@ module.exports = async function handler(req, res) {
     });
   } catch (err) {
     statusCode = (err && err.status) || 500;
-    logErrorSafe({ statusCode, dbMs, aiMs, totalMs: Date.now() - totalStart, type: err && err.name ? err.name : 'Error' });
+    logErrorSafe({
+      statusCode,
+      step: (err && err.step) || 'handler',
+      reason: (err && err.reason) || ((err && err.status) ? `http_${err.status}` : 'unhandled_error'),
+      providerStatus: (err && (err.providerStatus != null ? err.providerStatus : err.status)) || 0,
+      geminiStatus: err && err.geminiStatus ? String(err.geminiStatus) : '',
+      geminiMessage: err && err.geminiMessage ? String(err.geminiMessage) : '',
+      dbMs,
+      aiMs,
+      totalMs: Date.now() - totalStart,
+      type: err && err.name ? err.name : 'Error'
+    });
     let errLang = '';
     try {
       const body = safeJsonBody(req);

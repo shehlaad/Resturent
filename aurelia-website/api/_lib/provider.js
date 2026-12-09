@@ -157,24 +157,53 @@ function isCutOffFinishReason(reason) {
   return r === 'MAX_TOKENS' || r === 'LENGTH' || r === 'FINISH_REASON_MAX_TOKENS';
 }
 
-async function callGeminiOnce({ apiKey, model, systemPrompt, messages, timeoutMs }) {
+function geminiThinkingConfig(model) {
+  const m = String(model || '').toLowerCase();
+  if (!m) return null;
+  // 2.5 Flash models only: thinkingBudget 0 disables thinking (lowest).
+  if (m.includes('2.5') && m.includes('flash')) return { thinkingBudget: 0 };
+  // Gemini 3 models: use lowest allowed thinkingLevel.
+  if (m.includes('gemini-3')) {
+    if (m.includes('pro')) return { thinkingLevel: 'LOW' };
+    return { thinkingLevel: 'MINIMAL' };
+  }
+  // Omit for models that don't support thinking config.
+  return null;
+}
+
+function truncateStr(value, max) {
+  const s = String(value == null ? '' : value);
+  return s.length > max ? s.slice(0, max) : s;
+}
+
+function isThinkingConfigError(err) {
+  const status = err && err.status;
+  if (status !== 400) return false;
+  const msg = String((err && err.message) || '').toLowerCase();
+  const gemMsg = String((err && err.geminiMessage) || '').toLowerCase();
+  const gemStatus = String((err && err.geminiStatus) || '').toLowerCase();
+  return msg.includes('thinking') || gemMsg.includes('thinking') || gemStatus.includes('thinking');
+}
+
+async function callGeminiOnce({ apiKey, model, systemPrompt, messages, timeoutMs, omitThinkingConfig }) {
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
   const contents = messages.map(m => ({
     role: m.role === 'assistant' ? 'model' : 'user',
     parts: [{ text: m.content }]
   }));
+  const generationConfig = {
+    temperature: 0.4,
+    maxOutputTokens: 1024,
+    topP: 0.9,
+    responseMimeType: 'application/json'
+  };
+  const thinkingConfig = omitThinkingConfig ? null : geminiThinkingConfig(model);
+  if (thinkingConfig) generationConfig.thinkingConfig = thinkingConfig;
+
   const body = {
     systemInstruction: { parts: [{ text: systemPrompt }] },
     contents,
-    generationConfig: {
-      temperature: 0.4,
-      maxOutputTokens: 1024,
-      topP: 0.9,
-      responseMimeType: 'application/json',
-      // Lowest thinking level supported by Gemini thinking models (disables thinking).
-      // If a model does not support this field, the API may ignore or reject it; callers handle errors.
-      thinkingConfig: { thinkingBudget: 0 }
-    }
+    generationConfig
   };
   const started = Date.now();
   let res;
@@ -188,16 +217,26 @@ async function callGeminiOnce({ apiKey, model, systemPrompt, messages, timeoutMs
     const e = new Error(err && err.name === 'AbortError' ? 'Gemini request timed out' : (err && err.message || 'Gemini request failed'));
     e.status = err && err.name === 'AbortError' ? 504 : 0;
     e.provider = 'gemini';
+    e.providerStatus = e.status;
+    e.step = 'ai_call';
+    e.reason = err && err.name === 'AbortError' ? 'timeout' : 'network_error';
     e.elapsedMs = Date.now() - started;
     throw e;
   }
   const elapsedMs = Date.now() - started;
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    const msg = (data && data.error && data.error.message) || `Gemini API error (${res.status})`;
+    const gemMsg = (data && data.error && data.error.message) || '';
+    const gemStatus = (data && data.error && data.error.status) || '';
+    const msg = gemMsg || `Gemini API error (${res.status})`;
     const err = new Error(msg);
     err.status = res.status;
     err.provider = 'gemini';
+    err.providerStatus = res.status;
+    err.geminiStatus = truncateStr(gemStatus, 100);
+    err.geminiMessage = truncateStr(gemMsg, 200);
+    err.step = 'ai_call';
+    err.reason = `http_${res.status}`;
     err.elapsedMs = elapsedMs;
     throw err;
   }
@@ -210,18 +249,38 @@ async function callGeminiOnce({ apiKey, model, systemPrompt, messages, timeoutMs
 async function callGemini(opts) {
   const timeoutMs = 20000;
   let lastErr = null;
+  let omitThinkingConfig = false;
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      const r = await callGeminiOnce(Object.assign({}, opts, { timeoutMs }));
+      const r = await callGeminiOnce(Object.assign({}, opts, { timeoutMs, omitThinkingConfig }));
       // Retry once if cut off.
       if (isCutOffFinishReason(r.finishReason) && attempt === 0) {
-        // small immediate retry once
-        const r2 = await callGeminiOnce(Object.assign({}, opts, { timeoutMs }));
+        const r2 = await callGeminiOnce(Object.assign({}, opts, { timeoutMs, omitThinkingConfig }));
         return { text: r2.text, finishReason: r2.finishReason, statusCode: r2.statusCode, elapsedMs: r.elapsedMs + r2.elapsedMs, attempts: 2 };
       }
       return { text: r.text, finishReason: r.finishReason, statusCode: r.statusCode, elapsedMs: r.elapsedMs, attempts: attempt + 1 };
     } catch (err) {
       lastErr = err;
+      // If Gemini rejects the thinking config, retry once without it.
+      if (!omitThinkingConfig && isThinkingConfigError(err)) {
+        omitThinkingConfig = true;
+        try {
+          const r = await callGeminiOnce(Object.assign({}, opts, { timeoutMs, omitThinkingConfig }));
+          if (isCutOffFinishReason(r.finishReason)) {
+            const r2 = await callGeminiOnce(Object.assign({}, opts, { timeoutMs, omitThinkingConfig }));
+            return { text: r2.text, finishReason: r2.finishReason, statusCode: r2.statusCode, elapsedMs: (err.elapsedMs || 0) + r.elapsedMs + r2.elapsedMs, attempts: 2 };
+          }
+          return { text: r.text, finishReason: r.finishReason, statusCode: r.statusCode, elapsedMs: (err.elapsedMs || 0) + r.elapsedMs, attempts: 2 };
+        } catch (err2) {
+          lastErr = err2;
+          const status2 = err2 && err2.status;
+          if (attempt === 0 && isRetryableStatus(status2)) {
+            await sleep(1000);
+            continue;
+          }
+          throw err2;
+        }
+      }
       const status = err && err.status;
       if (attempt === 0 && isRetryableStatus(status)) {
         await sleep(1000);
@@ -259,16 +318,25 @@ async function callGroqOnce({ apiKey, model, systemPrompt, messages, timeoutMs }
     const e = new Error(err && err.name === 'AbortError' ? 'Groq request timed out' : (err && err.message || 'Groq request failed'));
     e.status = err && err.name === 'AbortError' ? 504 : 0;
     e.provider = 'groq';
+    e.providerStatus = e.status;
+    e.step = 'ai_call';
+    e.reason = err && err.name === 'AbortError' ? 'timeout' : 'network_error';
     e.elapsedMs = Date.now() - started;
     throw e;
   }
   const elapsedMs = Date.now() - started;
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    const msg = (data && data.error && (data.error.message || data.error)) || `Groq API error (${res.status})`;
-    const err = new Error(msg);
+    const gemMsg = (data && data.error && (data.error.message || data.error)) || '';
+    const msg = gemMsg || `Groq API error (${res.status})`;
+    const err = new Error(typeof msg === 'string' ? msg : JSON.stringify(msg));
     err.status = res.status;
     err.provider = 'groq';
+    err.providerStatus = res.status;
+    err.geminiStatus = truncateStr((data && data.error && data.error.status) || '', 100);
+    err.geminiMessage = truncateStr(typeof msg === 'string' ? msg : '', 200);
+    err.step = 'ai_call';
+    err.reason = `http_${res.status}`;
     err.elapsedMs = elapsedMs;
     throw err;
   }
@@ -314,16 +382,50 @@ async function generateReply({ messages, knowledge }) {
   if (!cfg.apiKey) {
     const err = new Error('AI provider is not configured (missing API key).');
     err.status = 503;
+    err.providerStatus = 503;
+    err.provider = cfg.provider;
+    err.step = 'provider_select';
+    err.reason = 'missing_key';
     err.code = 'NO_API_KEY';
+    throw err;
+  }
+  if (cfg.provider !== 'gemini' && cfg.provider !== 'groq') {
+    const err = new Error('Unknown AI provider.');
+    err.status = 500;
+    err.providerStatus = 500;
+    err.provider = String(cfg.provider || '');
+    err.step = 'provider_select';
+    err.reason = 'unknown_provider';
     throw err;
   }
   const systemPrompt = buildSystemPrompt(knowledge);
   // keep only last 8 messages for context limit (faster, cheaper)
   const trimmed = sanitizeMessagesForProvider((messages || []).slice(-8));
-  const result = cfg.provider === 'groq'
-    ? await callGroq({ apiKey: cfg.apiKey, model: cfg.model, systemPrompt, messages: trimmed })
-    : await callGemini({ apiKey: cfg.apiKey, model: cfg.model, systemPrompt, messages: trimmed });
+  let result;
+  try {
+    result = cfg.provider === 'groq'
+      ? await callGroq({ apiKey: cfg.apiKey, model: cfg.model, systemPrompt, messages: trimmed })
+      : await callGemini({ apiKey: cfg.apiKey, model: cfg.model, systemPrompt, messages: trimmed });
+  } catch (err) {
+    if (err && !err.step) err.step = 'ai_call';
+    if (err && !err.reason) err.reason = err && err.status ? `http_${err.status}` : 'ai_call_failed';
+    if (err && err.providerStatus == null) err.providerStatus = err.status || 0;
+    if (err && !err.provider) err.provider = cfg.provider;
+    throw err;
+  }
+
+  // JSON parsing failure falls back to plain text reply (never throw for parse).
   const normalized = normalizeReplyResult(result.text);
+  if (!normalized.reply) {
+    const err = new Error('Empty AI response');
+    err.status = 502;
+    err.providerStatus = result.statusCode || 502;
+    err.provider = cfg.provider;
+    err.step = 'parse_reply';
+    err.reason = 'empty_reply';
+    err.elapsedMs = result.elapsedMs || 0;
+    throw err;
+  }
   return Object.assign({}, normalized, {
     meta: {
       provider: cfg.provider,
