@@ -602,7 +602,8 @@
       ui.input.style.height = 'auto';
       busy = true;
       ui.sendBtn.disabled = true;
-      setTyping(ui, true);
+      // Show typing immediately for AI mode only. Never show in human mode.
+      if (!humanMode) setTyping(ui, true);
 
       try {
         var data = await api('/api/chat', {

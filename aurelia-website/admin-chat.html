@@ -36,7 +36,7 @@
     .conv:hover{background:#1a1a1c}
     .conv.active{background:rgba(201,162,77,.10)}
     .conv-top{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
-    .conv-name{font-weight:600;color:var(--ivory);display:block}
+    .conv-name{font-weight:600;color:var(--ivory);display:block;overflow-wrap:anywhere}
     .conv-name.waiting{color:var(--gold2)}
     .conv-meta{color:var(--muted);font-size:12px;margin-top:4px;display:block}
     .pill{display:inline-block;padding:4px 9px;border-radius:999px;border:1px solid var(--line);font-size:11px;color:var(--muted);white-space:nowrap}
@@ -48,7 +48,7 @@
     .detail{padding:18px}
     .detail-top{display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;align-items:flex-start;margin-bottom:14px}
     .detail-name{font-size:30px}
-    .detail-meta{color:var(--muted);font-size:13px;margin-top:4px}
+    .detail-meta{color:var(--muted);font-size:13px;margin-top:4px;overflow-wrap:anywhere}
     .messages{height:50vh;overflow:auto;padding:12px;border:1px solid var(--line);border-radius:14px;background:#101011;margin-bottom:14px}
     .msg{display:flex;margin-bottom:10px}
     .msg.user{justify-content:flex-start}
@@ -71,6 +71,19 @@
     .filters{display:flex;gap:10px;flex-wrap:wrap;padding:14px 16px;border-bottom:1px solid var(--line)}
     select,input{background:#121213;color:var(--ivory);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:inherit}
     input{min-width:0;flex:1}
+    body.embed .topbar{display:none}
+    body.embed .wrap{max-width:none;padding:12px}
+    body.embed .messages{height:46vh}
+    @media (max-width:700px){
+      .wrap{padding:14px}
+      .detail{padding:14px}
+      .messages{height:42vh}
+      .bubble{max-width:92%}
+      .compose{flex-direction:column;align-items:stretch}
+      .compose .btn{width:100%}
+      .panel-head{padding:14px}
+      .filters{padding:12px}
+    }
   </style>
 </head>
 <body>
@@ -145,6 +158,10 @@
     var pollTimer = null;
     var busy = false;
     var translationCache = {};
+    var drafts = {};
+    var embed = false;
+    try { embed = new URLSearchParams(location.search).get('embed') === '1'; } catch (e) {}
+    if (embed) document.body.classList.add('embed');
 
     function $(id) { return document.getElementById(id); }
     function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]; }); }
@@ -192,14 +209,15 @@
       sb = window.supabase.createClient(window.SUPABASE_URL, window.SUPABASE_ANON_KEY);
       var { data } = await sb.auth.getSession();
       if (!data || !data.session) {
-        showGate('Sign in with your admin account to use the chat inbox.', true);
+        // Redirect to existing admin login (owners portal)
+        location.replace('/owners-portal/');
         return;
       }
       currentSession = data.session;
       await afterLogin();
       sb.auth.onAuthStateChange(function (_event, session) {
         currentSession = session;
-        if (!session) { stopPolling(); showGate('Signed out. Sign in again to continue.', true); }
+        if (!session) { stopPolling(); location.replace('/owners-portal/'); }
       });
     }
 
@@ -213,7 +231,8 @@
       } catch (e) {
         var msg = (e && e.message) || 'Access check failed.';
         if (/not authorized|missing admin session|invalid admin session/i.test(msg)) {
-          showGate('This account is not an active admin. Use an admin account from the Owners Portal.', true);
+          // Not an admin - send to existing admin login
+          location.replace('/owners-portal/');
         } else {
           showGate(msg, false);
         }
@@ -285,6 +304,15 @@
 
     function renderDetail(conv) {
       if (!conv) { $('detail').innerHTML = '<div class="empty" style="padding:10px 0">Select a conversation to view messages and reply.</div>'; return; }
+      var existingInput = $('replyInput');
+      var hadFocus = !!(existingInput && document.activeElement === existingInput);
+      var selStart = hadFocus ? (existingInput.selectionStart || 0) : 0;
+      var selEnd = hadFocus ? (existingInput.selectionEnd || 0) : 0;
+      if (existingInput && selectedId) drafts[selectedId] = existingInput.value;
+      var draft = drafts[conv.id] || '';
+      var box = $('messagesBox');
+      var wasNearBottom = true;
+      if (box) wasNearBottom = (box.scrollHeight - box.scrollTop - box.clientHeight) < 80;
       var msgHtml = messages.length ? messages.map(renderMessage).join('') : '<div class="empty">No messages yet.</div>';
       $('detail').innerHTML =
         '<div class="detail-top">' +
@@ -301,7 +329,7 @@
         '</div>' +
         '<div class="messages" id="messagesBox">' + msgHtml + '</div>' +
         '<div class="compose">' +
-          '<textarea id="replyInput" rows="3" placeholder="Type a reply to the customer..."></textarea>' +
+          '<textarea id="replyInput" rows="3" placeholder="Type a reply to the customer... (Enter to send, Shift+Enter for new line)"></textarea>' +
           '<button class="btn gold" id="sendReplyBtn" type="button">Send</button>' +
         '</div>' +
         '<div style="margin-top:10px;color:var(--muted);font-size:12px">Sending a reply pauses AI for this conversation. "Hand back to AI" sets AI enabled, human takeover off, and status to AI.</div>';
@@ -310,7 +338,17 @@
       $('handBackBtn').onclick = function () { doAction('return_to_ai'); };
       $('resolveBtn').onclick = function () { doAction('resolve'); };
       $('sendReplyBtn').onclick = sendReply;
-      scrollMessages();
+      var input = $('replyInput');
+      input.value = draft;
+      input.addEventListener('input', function () { drafts[conv.id] = input.value; });
+      input.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' && !e.shiftKey) {
+          e.preventDefault();
+          sendReply();
+        }
+      });
+      if (hadFocus) { input.focus(); try { input.setSelectionRange(selStart, selEnd); } catch (e) {} }
+      if (wasNearBottom) scrollMessages();
     }
 
     function renderMessage(m) {
@@ -418,7 +456,7 @@
       pollTimer = setInterval(function () {
         if (document.hidden) return;
         refreshAll();
-      }, 3000);
+      }, 4000);
     }
     function stopPolling() { if (pollTimer) { clearInterval(pollTimer); pollTimer = null; } }
 

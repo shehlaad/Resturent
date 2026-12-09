@@ -116,6 +116,12 @@ module.exports = async function handler(req, res) {
       return send(res, 200, { ok: true, english: english || '' });
     }
 
+    if (action === 'waiting_count') {
+      const rows = await select('chat_conversations', 'select=id&status=eq.waiting_human&limit=500');
+      const count = Array.isArray(rows) ? rows.length : 0;
+      return send(res, 200, { ok: true, count });
+    }
+
     const conversationId = cleanText(body.conversationId, 80);
     if (!isUuid(conversationId)) return send(res, 400, { error: 'Invalid conversation id.' });
 

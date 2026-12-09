@@ -1,4 +1,4 @@
-const DEFAULTS = {
+﻿const DEFAULTS = {
   // Gemini 2.0 models are shut down; 2.5 Flash is deprecated. The current
   // stable free-tier model is Gemini 3.5 Flash-Lite. Override with GEMINI_MODEL.
   gemini: { model: 'gemini-3.5-flash-lite' },
@@ -97,8 +97,8 @@ When recommending dishes, mention real names and real Rs. prices from the menu. 
 
 OUTPUT FORMAT (required):
 - Return ONLY a valid JSON object (no markdown, no code fences, no extra text).
-- Schema: {"detectedLanguage":"<ISO 639-1 code of the customer's latest message, e.g. en, ur, ps, ar, hi, fa, fr, es, tr, de, zh; use ur-Latn for Roman Urdu and ps-Latn for Roman Pashto>","reply":"<your reply in that same language>"}
-- "detectedLanguage" must describe the customer's latest message language (or, if it is too short to tell, the language used by previous messages).`;
+- Schema: {"lang":"<ISO 639-1 code of the customer's latest message, e.g. en, ur, ps, ar, hi, fa, fr, es, tr, de, zh; use ur-Latn for Roman Urdu and ps-Latn for Roman Pashto>","reply":"<your reply in that same language>"}
+- "lang" must describe the customer's latest message language (or, if it is too short to tell, the language used by previous messages).`;
 }
 
 function extractJsonObject(text) {
@@ -128,16 +128,37 @@ function normalizeReplyResult(rawText) {
   const parsed = extractJsonObject(rawText);
   if (parsed && typeof parsed === 'object') {
     const reply = typeof parsed.reply === 'string' ? parsed.reply.trim() : '';
-    const detectedLanguage = normalizeDetectedLanguage(parsed.detectedLanguage || parsed.language || parsed.lang || '');
+    const detectedLanguage = normalizeDetectedLanguage(parsed.lang || parsed.detectedLanguage || parsed.language || '');
     if (reply) return { reply, detectedLanguage };
   }
   // Fallback: model returned plain text.
   return { reply: String(rawText || '').trim(), detectedLanguage: '' };
 }
 
-async function callGemini({ apiKey, model, systemPrompt, messages }) {
+function sleep(ms) { return new Promise(resolve => setTimeout(resolve, ms)); }
+
+async function fetchWithTimeout(url, options, timeoutMs) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, Object.assign({}, options, { signal: controller.signal }));
+    return res;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function isRetryableStatus(status) {
+  return status === 429 || status === 503;
+}
+
+function isCutOffFinishReason(reason) {
+  const r = String(reason || '').toUpperCase();
+  return r === 'MAX_TOKENS' || r === 'LENGTH' || r === 'FINISH_REASON_MAX_TOKENS';
+}
+
+async function callGeminiOnce({ apiKey, model, systemPrompt, messages, timeoutMs }) {
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-  // Gemini contents: role user/model. We'll fold system into systemInstruction.
   const contents = messages.map(m => ({
     role: m.role === 'assistant' ? 'model' : 'user',
     parts: [{ text: m.content }]
@@ -147,58 +168,138 @@ async function callGemini({ apiKey, model, systemPrompt, messages }) {
     contents,
     generationConfig: {
       temperature: 0.4,
-      maxOutputTokens: 700,
+      maxOutputTokens: 1024,
       topP: 0.9,
-      responseMimeType: 'application/json'
+      responseMimeType: 'application/json',
+      // Lowest thinking level supported by Gemini thinking models (disables thinking).
+      // If a model does not support this field, the API may ignore or reject it; callers handle errors.
+      thinkingConfig: { thinkingBudget: 0 }
     }
   };
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body)
-  });
+  const started = Date.now();
+  let res;
+  try {
+    res = await fetchWithTimeout(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    }, timeoutMs);
+  } catch (err) {
+    const e = new Error(err && err.name === 'AbortError' ? 'Gemini request timed out' : (err && err.message || 'Gemini request failed'));
+    e.status = err && err.name === 'AbortError' ? 504 : 0;
+    e.provider = 'gemini';
+    e.elapsedMs = Date.now() - started;
+    throw e;
+  }
+  const elapsedMs = Date.now() - started;
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     const msg = (data && data.error && data.error.message) || `Gemini API error (${res.status})`;
     const err = new Error(msg);
     err.status = res.status;
     err.provider = 'gemini';
+    err.elapsedMs = elapsedMs;
     throw err;
   }
-  const text = data && data.candidates && data.candidates[0] && data.candidates[0].content &&
-    data.candidates[0].content.parts && data.candidates[0].content.parts.map(p => p.text || '').join('');
-  return (text || '').trim();
+  const candidate = data && data.candidates && data.candidates[0];
+  const finishReason = candidate && candidate.finishReason ? String(candidate.finishReason) : '';
+  const text = candidate && candidate.content && candidate.content.parts && candidate.content.parts.map(p => p.text || '').join('');
+  return { text: (text || '').trim(), finishReason, statusCode: res.status, elapsedMs };
 }
 
-async function callGroq({ apiKey, model, systemPrompt, messages }) {
+async function callGemini(opts) {
+  const timeoutMs = 20000;
+  let lastErr = null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const r = await callGeminiOnce(Object.assign({}, opts, { timeoutMs }));
+      // Retry once if cut off.
+      if (isCutOffFinishReason(r.finishReason) && attempt === 0) {
+        // small immediate retry once
+        const r2 = await callGeminiOnce(Object.assign({}, opts, { timeoutMs }));
+        return { text: r2.text, finishReason: r2.finishReason, statusCode: r2.statusCode, elapsedMs: r.elapsedMs + r2.elapsedMs, attempts: 2 };
+      }
+      return { text: r.text, finishReason: r.finishReason, statusCode: r.statusCode, elapsedMs: r.elapsedMs, attempts: attempt + 1 };
+    } catch (err) {
+      lastErr = err;
+      const status = err && err.status;
+      if (attempt === 0 && isRetryableStatus(status)) {
+        await sleep(1000);
+        continue;
+      }
+      throw err;
+    }
+  }
+  throw lastErr || new Error('Gemini request failed');
+}
+
+async function callGroqOnce({ apiKey, model, systemPrompt, messages, timeoutMs }) {
   const url = 'https://api.groq.com/openai/v1/chat/completions';
   const body = {
     model,
     temperature: 0.4,
-    max_tokens: 700,
+    max_tokens: 1024,
     response_format: { type: 'json_object' },
     messages: [{ role: 'system', content: systemPrompt }].concat(
       messages.map(m => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: m.content }))
     )
   };
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'Authorization': 'Bearer ' + apiKey
-    },
-    body: JSON.stringify(body)
-  });
+  const started = Date.now();
+  let res;
+  try {
+    res = await fetchWithTimeout(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer ' + apiKey
+      },
+      body: JSON.stringify(body)
+    }, timeoutMs);
+  } catch (err) {
+    const e = new Error(err && err.name === 'AbortError' ? 'Groq request timed out' : (err && err.message || 'Groq request failed'));
+    e.status = err && err.name === 'AbortError' ? 504 : 0;
+    e.provider = 'groq';
+    e.elapsedMs = Date.now() - started;
+    throw e;
+  }
+  const elapsedMs = Date.now() - started;
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     const msg = (data && data.error && (data.error.message || data.error)) || `Groq API error (${res.status})`;
     const err = new Error(msg);
     err.status = res.status;
     err.provider = 'groq';
+    err.elapsedMs = elapsedMs;
     throw err;
   }
-  const text = data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
-  return (text || '').trim();
+  const choice = data && data.choices && data.choices[0];
+  const text = choice && choice.message && choice.message.content;
+  const finishReason = choice && choice.finish_reason ? String(choice.finish_reason) : '';
+  return { text: (text || '').trim(), finishReason, statusCode: res.status, elapsedMs };
+}
+
+async function callGroq(opts) {
+  const timeoutMs = 20000;
+  let lastErr = null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const r = await callGroqOnce(Object.assign({}, opts, { timeoutMs }));
+      if (isCutOffFinishReason(r.finishReason) && attempt === 0) {
+        const r2 = await callGroqOnce(Object.assign({}, opts, { timeoutMs }));
+        return { text: r2.text, finishReason: r2.finishReason, statusCode: r2.statusCode, elapsedMs: r.elapsedMs + r2.elapsedMs, attempts: 2 };
+      }
+      return { text: r.text, finishReason: r.finishReason, statusCode: r.statusCode, elapsedMs: r.elapsedMs, attempts: attempt + 1 };
+    } catch (err) {
+      lastErr = err;
+      const status = err && err.status;
+      if (attempt === 0 && isRetryableStatus(status)) {
+        await sleep(1000);
+        continue;
+      }
+      throw err;
+    }
+  }
+  throw lastErr || new Error('Groq request failed');
 }
 
 function sanitizeMessagesForProvider(messages) {
@@ -217,12 +318,21 @@ async function generateReply({ messages, knowledge }) {
     throw err;
   }
   const systemPrompt = buildSystemPrompt(knowledge);
-  // keep only last 16 messages for context limit
-  const trimmed = sanitizeMessagesForProvider((messages || []).slice(-16));
-  const rawText = cfg.provider === 'groq'
+  // keep only last 8 messages for context limit (faster, cheaper)
+  const trimmed = sanitizeMessagesForProvider((messages || []).slice(-8));
+  const result = cfg.provider === 'groq'
     ? await callGroq({ apiKey: cfg.apiKey, model: cfg.model, systemPrompt, messages: trimmed })
     : await callGemini({ apiKey: cfg.apiKey, model: cfg.model, systemPrompt, messages: trimmed });
-  return normalizeReplyResult(rawText);
+  const normalized = normalizeReplyResult(result.text);
+  return Object.assign({}, normalized, {
+    meta: {
+      provider: cfg.provider,
+      statusCode: result.statusCode || 200,
+      aiMs: result.elapsedMs || 0,
+      finishReason: result.finishReason || '',
+      attempts: result.attempts || 1
+    }
+  });
 }
 
 async function translateToEnglish(text) {
@@ -233,9 +343,18 @@ async function translateToEnglish(text) {
   const prompt = 'Translate the following customer message to English. Return ONLY a JSON object: {"english":"..."}.\n'
     + 'Keep names, numbers, prices, order numbers, addresses, and phone numbers unchanged. If it is already English, return the same text. Never include private data beyond what appears in the message.';
   const messages = [{ role: 'user', content: input }];
-  const rawText = cfg.provider === 'groq'
-    ? await callGroq({ apiKey: cfg.apiKey, model: cfg.model, systemPrompt: prompt, messages })
-    : await callGemini({ apiKey: cfg.apiKey, model: cfg.model, systemPrompt: prompt, messages });
+  let rawText = '';
+  try {
+    if (cfg.provider === 'groq') {
+      const r = await callGroq({ apiKey: cfg.apiKey, model: cfg.model, systemPrompt: prompt, messages });
+      rawText = r.text;
+    } else {
+      const r = await callGemini({ apiKey: cfg.apiKey, model: cfg.model, systemPrompt: prompt, messages });
+      rawText = r.text;
+    }
+  } catch (_) {
+    return '';
+  }
   const parsed = extractJsonObject(rawText);
   if (parsed && typeof parsed.english === 'string' && parsed.english.trim()) return parsed.english.trim();
   // If model returned plain text, use it as fallback.

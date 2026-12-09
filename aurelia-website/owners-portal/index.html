@@ -200,7 +200,7 @@ td select{padding:6px 10px;border-radius:999px;width:auto}
     <button class="nav" data-view="categories">Categories</button>
     <button class="nav" data-view="reservations">Reservations <span class="badge hidden" id="bRes">0</span></button>
     <button class="nav" data-view="messages">Messages <span class="badge hidden" id="bMsg">0</span></button>
-    <button class="nav" data-view="chat">Chat Support <span class="badge hidden" id="bChat">0</span></button>
+    <button class="nav" data-view="chat">Chats <span class="badge hidden" id="bChat">0</span></button>
     <button class="nav" data-view="coupons">Coupons</button>
     <button class="nav hidden" data-view="owners">Owners</button>
     <button class="nav hidden" data-view="admins" data-owner-only>Manage Admins</button>
@@ -752,6 +752,7 @@ async function enter(user) {
   clearTimeout(idleTimer);
   idleTimer = setTimeout(expire, IDLE_MS);
   await loadAll(); go('overview'); subscribe();
+  startChatBadgePolling();
 }
 
 /* ---------- data ---------- */
@@ -828,13 +829,39 @@ function badges() {
   set('#bOrders', S.orders.filter(o => o.status === 'pending').length);
   set('#bRes', S.res.filter(r => r.status === 'pending').length);
   set('#bMsg', S.msgs.filter(m => !m.is_read).length);
+  refreshChatBadge();
+}
+
+let chatBadgeTimer = null;
+async function refreshChatBadge() {
+  try {
+    if (!sb) return;
+    const { data } = await sb.auth.getSession();
+    const session = data && data.session;
+    if (!session) return;
+    const res = await fetch('/api/admin-reply', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + session.access_token },
+      body: JSON.stringify({ action: 'waiting_count' })
+    });
+    const out = await res.json().catch(() => ({}));
+    if (!res.ok) return;
+    const n = Number(out.count || 0);
+    const el = $('#bChat');
+    if (el) { el.textContent = String(n); el.classList.toggle('hidden', !n); }
+  } catch (_) { /* silent */ }
+}
+function startChatBadgePolling() {
+  if (chatBadgeTimer) clearInterval(chatBadgeTimer);
+  refreshChatBadge();
+  chatBadgeTimer = setInterval(refreshChatBadge, 4000);
 }
 
 /* ---------- navigation ---------- */
-const VIEWS = ['overview','orders','reports','menu','categories','reservations','messages','coupons','owners','admins','activity','feedback','subscribers','security'];
+const VIEWS = ['overview','orders','reports','menu','categories','reservations','messages','chat','coupons','owners','admins','activity','feedback','subscribers','security'];
 const RENDERERS = {
   overview: rOverview, orders: rOrders, reports: rReports, menu: rMenu, categories: rCats,
-  reservations: rRes, messages: rMsgs, coupons: rCoupons, owners: rOwners, admins: rAdmins,
+  reservations: rRes, messages: rMsgs, chat: rChat, coupons: rCoupons, owners: rOwners, admins: rAdmins,
   activity: rActivity, feedback: rFeedback, subscribers: rSubscribers, security: rSecurity
 };
 document.querySelectorAll('.nav').forEach(b => b.onclick = () => go(b.dataset.view));
@@ -846,6 +873,29 @@ function go(v) {
   render();
 }
 function render() { RENDERERS[view](); }
+
+/* ---------- chat inbox (embedded) ---------- */
+function rChat() {
+  const box = $('#v-chat');
+  if (box.dataset.loaded === '1') return; // keep iframe alive (preserves state)
+  box.innerHTML = `
+    <div class="top" style="margin-bottom:12px">
+      <div>
+        <h2>Chats</h2>
+        <p style="color:var(--muted);font-size:13px;margin-top:4px">Customer conversations. Waiting-for-human chats appear first.</p>
+      </div>
+      <div class="actions">
+        <button class="btn sm" id="chatOpenNew">Open full inbox</button>
+        <button class="btn sm" id="chatReloadFrame">Refresh</button>
+      </div>
+    </div>
+    <div style="background:var(--panel);border:1px solid var(--line);border-radius:18px;overflow:hidden;min-height:75vh;">
+      <iframe id="chatFrame" src="/admin-chat.html?embed=1" title="Chat inbox" style="width:100%;min-height:75vh;height:calc(100vh - 190px);border:0;display:block;background:#0f0f10"></iframe>
+    </div>`;
+  box.dataset.loaded = '1';
+  $('#chatOpenNew').onclick = () => window.open('/admin-chat.html', '_blank');
+  $('#chatReloadFrame').onclick = () => { const f = $('#chatFrame'); if (f) { const u = new URL(f.src, location.origin); u.searchParams.set('_r', Date.now()); f.src = u.toString(); } };
+}
 
 /* ---------- overview ---------- */
 function rOverview() {

@@ -247,17 +247,17 @@ function faqFallback(knowledge, userMessage, lang) {
     lines.push(`\n${m.orderNeedVerify(knowledge.orderNo)}`);
   } else if (knowledge.orderNo && knowledge.orderStatus && !knowledge.orderStatus.found) {
     lines.push(`\n${m.orderNotFound(knowledge.orderNo)}`);
-  } else if (/\b(hour|open|close|time|timing|وقت|کھلا|بند|ساعت|وخت|کله|خلاص|ساعات|متى)\b/i.test(msg)) {
+  } else if (/\b(hour|open|close|time|timing|کھل|وقت|بند|ساعت|오픈|کھلا|ساعات|متى)\b/i.test(msg)) {
     lines.push('\n' + knowledge.hoursText);
-  } else if (/\b(where|address|location|map|located|کہاں|پتہ|مقام|چیرته|ادرس|عنوان|كاں|فين)\b/i.test(msg)) {
+  } else if (/\b(where|address|location|map|located|کہاں|پتہ|مقام|ادرس|عنوان|كاں|فین)\b/i.test(msg)) {
     lines.push(`\n${f.address}\n${f.phone}`);
-  } else if (/\b(deliver|pickup|takeaway|dine|order type|ڈیلیوری|ٹیک|پک اپ|ڈیلیور|توصيل|استلام)\b/i.test(msg)) {
+  } else if (/\b(deliver|pickup|takeaway|dine|order type|ڈیلیوری|گھر|لے آ|ڈیلیور|توصيل|ارسال)\b/i.test(msg)) {
     lines.push(`\nDine-in / Takeaway / Delivery\nDelivery fee: Rs. ${f.deliveryFee}.`);
-  } else if (/\b(pay|payment|cod|cash|card|ادائیگی|نقد|پیمنٹ|الدفع|تادیه)\b/i.test(msg)) {
+  } else if (/\b(pay|payment|cod|cash|card|ادائیگی|نقد|رقم|الدفع|پیمنٹ)\b/i.test(msg)) {
     lines.push('\nCash on delivery (COD), card, wallet.');
-  } else if (/\b(reserv|book|table|ریزرو|بک|حجز|ډوډۍ)\b/i.test(msg)) {
+  } else if (/\b(reserv|book|table|ریزرو|بک|حجز|ډک)\b/i.test(msg)) {
     lines.push('\n' + f.reservation);
-  } else if (/\b(menu|price|dish|food|eat|recommend|popular|مینو|قیمت|کھانا|پکوان|قائمة|طعام|سعر|خواړه|مېنو)\b/i.test(msg)) {
+  } else if (/\b(menu|price|dish|food|eat|recommend|popular|مینو|قیمت|کھانا|کیا|لائح|طعام|سعر|خواړه|مینیو)\b/i.test(msg)) {
     const avail = (knowledge.menu || []).filter(item => item.available).slice(0, 8);
     if (avail.length) {
       lines.push('');
@@ -271,7 +271,38 @@ function faqFallback(knowledge, userMessage, lang) {
   return lines.join('\n');
 }
 
+function logTimings(event, meta) {
+  // Never log message text, names, phone numbers, tokens, or keys.
+  const parts = { event };
+  if (meta && typeof meta === 'object') {
+    if (meta.statusCode != null) parts.statusCode = meta.statusCode;
+    if (meta.dbMs != null) parts.dbMs = meta.dbMs;
+    if (meta.aiMs != null) parts.aiMs = meta.aiMs;
+    if (meta.totalMs != null) parts.totalMs = meta.totalMs;
+    if (meta.fallback === true) parts.fallback = true;
+    if (meta.type) parts.type = String(meta.type);
+  }
+  console.log('[chatbot]', JSON.stringify(parts));
+}
+
+function logErrorSafe(meta) {
+  const parts = { event: 'chat_error' };
+  if (meta && typeof meta === 'object') {
+    if (meta.statusCode != null) parts.statusCode = meta.statusCode;
+    if (meta.dbMs != null) parts.dbMs = meta.dbMs;
+    if (meta.aiMs != null) parts.aiMs = meta.aiMs;
+    if (meta.totalMs != null) parts.totalMs = meta.totalMs;
+    if (meta.type) parts.type = String(meta.type);
+  }
+  console.error('[chatbot]', JSON.stringify(parts));
+}
+
 module.exports = async function handler(req, res) {
+  const totalStart = Date.now();
+  let dbMs = 0;
+  let aiMs = 0;
+  let statusCode = 200;
+
   if (req.method !== 'POST') {
     return send(res, 405, { error: 'Method not allowed' });
   }
@@ -280,6 +311,8 @@ module.exports = async function handler(req, res) {
     const ip = getClientIp(req);
     const rl = rateLimit('chat:' + ip, 30, 60 * 1000);
     if (!rl.ok) {
+      statusCode = 429;
+      logTimings('chat_ok', { statusCode, dbMs, aiMs, totalMs: Date.now() - totalStart, fallback: true });
       return send(res, 429, { error: MESSAGES.en.tooManyRequests, limitReached: true });
     }
 
@@ -290,9 +323,12 @@ module.exports = async function handler(req, res) {
       const conversationId = cleanText(body.conversationId, 80);
       const conversationToken = body.conversationToken;
       if (!isUuid(conversationId)) return send(res, 404, { error: MESSAGES.en.conversationNotFound });
+      const dbStart = Date.now();
       const conv = await getConversationForToken(conversationId, conversationToken);
-      if (!conv) return send(res, 404, { error: MESSAGES.en.conversationNotFound });
+      if (!conv) { dbMs += Date.now() - dbStart; return send(res, 404, { error: MESSAGES.en.conversationNotFound }); }
       const messages = action === 'history' ? await getMessages(conversationId, 60) : await getMessages(conversationId, 40);
+      dbMs += Date.now() - dbStart;
+      logTimings('chat_ok', { statusCode: 200, dbMs, aiMs, totalMs: Date.now() - totalStart });
       return send(res, 200, {
         conversationId: conv.id,
         status: conv.status,
@@ -311,6 +347,8 @@ module.exports = async function handler(req, res) {
 
     const msgRl = rateLimit('chatmsg:' + ip, 12, 60 * 1000);
     if (!msgRl.ok) {
+      statusCode = 429;
+      logTimings('chat_ok', { statusCode, dbMs, aiMs, totalMs: Date.now() - totalStart, fallback: true });
       return send(res, 429, { error: pickMessages(requestedLang || preliminaryLang).tooManyMessages, limitReached: true });
     }
 
@@ -319,15 +357,21 @@ module.exports = async function handler(req, res) {
 
     let conv = null;
     let newConversationToken = '';
+    const dbStart1 = Date.now();
     if (conversationId && isUuid(conversationId)) {
       conv = await getConversationForToken(conversationId, conversationToken);
+      dbMs += Date.now() - dbStart1;
       if (!conv) return send(res, 404, { error: pickMessages(requestedLang || preliminaryLang).conversationNotFound });
+    } else {
+      dbMs += Date.now() - dbStart1;
     }
 
     const effectiveLang = normalizeLangCode(preliminaryLang || (conv && conv.detected_language) || requestedLang || '');
 
     if (!conv) {
+      const dbStartCreate = Date.now();
       const created = await createConversation({ language: effectiveLang || null });
+      dbMs += Date.now() - dbStartCreate;
       conv = created.conv;
       conversationId = conv.id;
       newConversationToken = created.conversationToken;
@@ -335,29 +379,38 @@ module.exports = async function handler(req, res) {
       conversationId = conv.id;
       const patch = { last_message_at: new Date().toISOString(), updated_at: new Date().toISOString() };
       if (!conv.detected_language && effectiveLang) patch.detected_language = effectiveLang;
+      // fire-and-forget style update (tracked) but don't block the critical path unnecessarily
+      const dbStartPatch = Date.now();
       await update('chat_conversations', 'id=eq.' + encodeURIComponent(conversationId), patch).catch(() => null);
+      dbMs += Date.now() - dbStartPatch;
       conv = Object.assign({}, conv, patch);
     }
 
     const customerLang = effectiveLang || normalizeLangCode(conv.detected_language) || '';
-    await insert('chat_messages', [{
-      conversation_id: conversationId,
-      sender_type: 'customer',
-      message_text: message,
-      detected_language: customerLang || null,
-      created_at: new Date().toISOString()
-    }]);
 
+    // Human takeover path: save message and return notice (no AI call).
     if (conv.human_takeover || conv.status === 'human' || conv.status === 'waiting_human' || conv.ai_enabled === false) {
       const msgPack = pickMessages(customerLang || conv.detected_language);
       const notice = (conv.status === 'waiting_human') ? msgPack.waitingHuman : msgPack.humanHandling;
-      await insert('chat_messages', [{
-        conversation_id: conversationId,
-        sender_type: 'system',
-        message_text: notice,
-        detected_language: customerLang || conv.detected_language || null,
-        created_at: new Date().toISOString()
-      }]).catch(() => null);
+      const dbStartHuman = Date.now();
+      await Promise.all([
+        insert('chat_messages', [{
+          conversation_id: conversationId,
+          sender_type: 'customer',
+          message_text: message,
+          detected_language: customerLang || null,
+          created_at: new Date().toISOString()
+        }]).catch(() => null),
+        insert('chat_messages', [{
+          conversation_id: conversationId,
+          sender_type: 'system',
+          message_text: notice,
+          detected_language: customerLang || conv.detected_language || null,
+          created_at: new Date().toISOString()
+        }]).catch(() => null)
+      ]);
+      dbMs += Date.now() - dbStartHuman;
+      logTimings('chat_ok', { statusCode: 200, dbMs, aiMs, totalMs: Date.now() - totalStart });
       return send(res, 200, {
         conversationId,
         conversationToken: newConversationToken || undefined,
@@ -371,43 +424,83 @@ module.exports = async function handler(req, res) {
       });
     }
 
-    const knowledge = await buildKnowledge(message);
-    const history = await getMessages(conversationId, 20);
-    const aiMessages = history
+    // AI path: run DB reads in parallel (knowledge + history). Save customer message in parallel with AI call.
+    const dbStartReads = Date.now();
+    const [knowledge, history] = await Promise.all([
+      buildKnowledge(message),
+      getMessages(conversationId, 20)
+    ]);
+    dbMs += Date.now() - dbStartReads;
+
+    // Build AI context from previous messages + current message (do not wait for customer-message insert).
+    const prior = (history || [])
       .filter(m => m.sender_type === 'customer' || m.sender_type === 'ai')
       .map(m => ({ role: m.sender_type === 'ai' ? 'assistant' : 'user', content: m.message_text }));
+    // Ensure the current message is the last user message.
+    const last = prior[prior.length - 1];
+    if (!(last && last.role === 'user' && last.content === message)) {
+      prior.push({ role: 'user', content: message });
+    }
+    const aiMessages = prior.slice(-8);
+
+    // Save customer message in parallel with the AI call.
+    const dbStartSaveCustomer = Date.now();
+    const saveCustomerPromise = insert('chat_messages', [{
+      conversation_id: conversationId,
+      sender_type: 'customer',
+      message_text: message,
+      detected_language: customerLang || null,
+      created_at: new Date().toISOString()
+    }]).catch(() => null);
 
     let replyText = '';
     let fallback = false;
     let limitReached = false;
     let modelDetectedLanguage = '';
+
     try {
       const aiResult = await generateReply({ messages: aiMessages, knowledge });
+      aiMs = (aiResult && aiResult.meta && aiResult.meta.aiMs) || 0;
+      statusCode = (aiResult && aiResult.meta && aiResult.meta.statusCode) || 200;
       replyText = aiResult && typeof aiResult.reply === 'string' ? aiResult.reply.trim() : '';
       modelDetectedLanguage = normalizeLangCode(aiResult && aiResult.detectedLanguage);
       if (!replyText) throw new Error('Empty AI response');
     } catch (err) {
       fallback = true;
+      statusCode = (err && err.status) || 500;
+      aiMs = (err && err.elapsedMs) || aiMs;
       const msg = String(err && err.message || '').toLowerCase();
       limitReached = (err && (err.status === 429 || err.status === 503)) || /quota|rate|limit|too many/.test(msg);
-      replyText = faqFallback(knowledge, message, customerLang || conv.detected_language);
+      // Short friendly fallback in the customer's language, offering Talk to a Human.
+      const msgPack = pickMessages(customerLang || conv.detected_language);
+      replyText = msgPack.serviceUnavailable;
     }
 
+    // Ensure customer message save finished before we save AI reply / update conversation.
+    await saveCustomerPromise;
+    dbMs += Date.now() - dbStartSaveCustomer;
+
     const finalLang = normalizeLangCode(modelDetectedLanguage || customerLang || conv.detected_language || '');
+    const nowIso = new Date().toISOString();
 
-    await insert('chat_messages', [{
-      conversation_id: conversationId,
-      sender_type: fallback ? 'system' : 'ai',
-      message_text: replyText,
-      detected_language: finalLang || null,
-      created_at: new Date().toISOString()
-    }]);
+    const dbStartSaveAi = Date.now();
+    await Promise.all([
+      insert('chat_messages', [{
+        conversation_id: conversationId,
+        sender_type: fallback ? 'system' : 'ai',
+        message_text: replyText,
+        detected_language: finalLang || null,
+        created_at: nowIso
+      }]).catch(() => null),
+      update('chat_conversations', 'id=eq.' + encodeURIComponent(conversationId), {
+        last_message_at: nowIso,
+        updated_at: nowIso,
+        detected_language: finalLang || null
+      }).catch(() => null)
+    ]);
+    dbMs += Date.now() - dbStartSaveAi;
 
-    await update('chat_conversations', 'id=eq.' + encodeURIComponent(conversationId), {
-      last_message_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
-      detected_language: finalLang || null
-    }).catch(() => null);
+    logTimings('chat_ok', { statusCode: statusCode || 200, dbMs, aiMs, totalMs: Date.now() - totalStart, fallback: fallback || undefined });
 
     return send(res, 200, {
       conversationId,
@@ -422,7 +515,8 @@ module.exports = async function handler(req, res) {
       limitReached
     });
   } catch (err) {
-    logSafe('chat_error', { statusCode: 500, type: err && err.name ? err.name : 'Error' });
+    statusCode = (err && err.status) || 500;
+    logErrorSafe({ statusCode, dbMs, aiMs, totalMs: Date.now() - totalStart, type: err && err.name ? err.name : 'Error' });
     let errLang = '';
     try {
       const body = safeJsonBody(req);

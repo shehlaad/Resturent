@@ -25,43 +25,57 @@ const RESTAURANT_FACTS = {
   notes: 'No tax shown; delivery fee applies for delivery orders (Rs. 150 by default).'
 };
 
+const CACHE_TTL_MS = 5 * 60 * 1000;
+let _settingsCache = { at: 0, value: null };
+let _menuCache = { at: 0, value: null };
+
 function formatHours() {
   return RESTAURANT_FACTS.hours.map(h => `${h.day}: ${h.open} - ${h.close}`).join('\n');
 }
 
 async function getSiteSettings() {
+  const now = Date.now();
+  if (_settingsCache.value && (now - _settingsCache.at) < CACHE_TTL_MS) return _settingsCache.value;
   try {
     const rows = await select('site_settings', 'select=key,value');
     const map = {};
     (rows || []).forEach(r => { map[r.key] = r.value; });
+    _settingsCache = { at: now, value: map };
     return map;
   } catch (e) {
-    return {};
+    return _settingsCache.value || {};
   }
 }
 
 async function getMenu() {
-  // Real menu data from DB.
-  const categories = await select('categories', 'select=id,name,slug,sort_order,is_active&is_active=eq.true&order=sort_order.asc,name.asc').catch(() => []);
-  const items = await select(
-    'menu_items',
-    'select=id,name,description,price,image_url,is_available,is_veg,is_spicy,is_halal,is_featured,calories,prep_time_min,category_id&order=name.asc'
-  ).catch(() => []);
-  const catById = {};
-  (categories || []).forEach(c => { catById[c.id] = c.name; });
-  return (items || []).map(i => ({
-    name: i.name,
-    category: catById[i.category_id] || 'Menu',
-    price: Number(i.price),
-    available: i.is_available === true,
-    description: i.description || '',
-    veg: i.is_veg === true,
-    spicy: i.is_spicy === true,
-    halal: i.is_halal === true,
-    featured: i.is_featured === true,
-    calories: i.calories,
-    prep_time_min: i.prep_time_min
-  }));
+  const now = Date.now();
+  if (_menuCache.value && (now - _menuCache.at) < CACHE_TTL_MS) return _menuCache.value;
+  try {
+    // Real menu data from DB.
+    const [categories, items] = await Promise.all([
+      select('categories', 'select=id,name,slug,sort_order,is_active&is_active=eq.true&order=sort_order.asc,name.asc').catch(() => []),
+      select('menu_items', 'select=id,name,description,price,image_url,is_available,is_veg,is_spicy,is_halal,is_featured,calories,prep_time_min,category_id&order=name.asc').catch(() => [])
+    ]);
+    const catById = {};
+    (categories || []).forEach(c => { catById[c.id] = c.name; });
+    const menu = (items || []).map(i => ({
+      name: i.name,
+      category: catById[i.category_id] || 'Menu',
+      price: Number(i.price),
+      available: i.is_available === true,
+      description: i.description || '',
+      veg: i.is_veg === true,
+      spicy: i.is_spicy === true,
+      halal: i.is_halal === true,
+      featured: i.is_featured === true,
+      calories: i.calories,
+      prep_time_min: i.prep_time_min
+    }));
+    _menuCache = { at: now, value: menu };
+    return menu;
+  } catch (e) {
+    return _menuCache.value || [];
+  }
 }
 
 function extractOrderNo(text) {
@@ -72,7 +86,7 @@ function extractOrderNo(text) {
 function extractPhoneLast4(text) {
   const s = String(text || '');
   // Prefer explicit "last 4 digits" phrasing, else accept a standalone 4-digit token.
-  const labeled = s.match(/(?:last\s*4\s*(?:digits)?|last\s*four\s*(?:digits)?|آخری\s*4\s*ہندسے|آخری\s*چار\s*ہندسے|last\s*digits?)\D{0,12}(\d{4})\b/i);
+  const labeled = s.match(/(?:last\s*4\s*(?:digits)?|last\s*four\s*(?:digits)?|last\s*digits?)\D{0,12}(\d{4})\b/i);
   if (labeled) return labeled[1];
   const standalone = s.match(/(?<!\d)(\d{4})(?!\d)/);
   return standalone ? standalone[1] : '';
@@ -106,12 +120,16 @@ async function getOrderStatus(orderNo, phoneLast4) {
 }
 
 async function buildKnowledge(userMessage) {
-  const settings = await getSiteSettings();
-  const menu = await getMenu();
-  const deliveryFee = settings.delivery_fee != null ? Number(settings.delivery_fee) : RESTAURANT_FACTS.deliveryFee;
   const orderNo = extractOrderNo(userMessage);
   const phoneLast4 = extractPhoneLast4(userMessage);
-  const orderStatus = orderNo ? await getOrderStatus(orderNo, phoneLast4) : null;
+  // Run independent reads in parallel.
+  const [settings, menu, orderStatus] = await Promise.all([
+    getSiteSettings(),
+    getMenu(),
+    orderNo ? getOrderStatus(orderNo, phoneLast4) : Promise.resolve(null)
+  ]);
+
+  const deliveryFee = settings.delivery_fee != null ? Number(settings.delivery_fee) : RESTAURANT_FACTS.deliveryFee;
 
   const menuLines = menu.map(m => {
     const flags = [m.veg ? 'veg' : '', m.spicy ? 'spicy' : '', m.halal ? 'halal' : '', m.featured ? 'featured' : ''].filter(Boolean).join(', ');
