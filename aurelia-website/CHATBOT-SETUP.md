@@ -62,7 +62,7 @@ Set these in Vercel (Project -> Settings -> Environment Variables). **Never put 
 | `GROQ_MODEL` | No | `llama-3.3-70b-versatile` (default) |
 
 Notes:
-- The existing frontend still uses the public anon key in `js/supabase-config.js` (unchanged).
+- The existing frontend still uses the public anon key in `` (unchanged).
 - `SUPABASE_SERVICE_ROLE_KEY` is used only by `/api/*` server functions.
 
 ## 3) Supabase SQL migration (new tables only)

@@ -219,3 +219,8 @@
   .aur-chat-typing-dot { animation: none; }
   .aur-chat-launcher, .aur-chat-root * { transition: none !important; scroll-behavior: auto; }
 }
+.message-text {
+  direction: ltr;
+  text-align: start;
+  unicode-bidi: plaintext;
+}

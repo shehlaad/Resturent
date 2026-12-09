@@ -12,6 +12,8 @@
     filter: 'all',
     search: '',
     loading: false,
+    loadError: '',
+    messagesError: '',
     pollTimer: null,
     realtimeBound: false
   };
@@ -19,6 +21,22 @@
   function $(sel, root) { return (root || document).querySelector(sel); }
   function getSb() { return window.sb || (typeof sb !== 'undefined' ? sb : null); }
   function getCurrentUser() { return window.currentUser || (typeof currentUser !== 'undefined' ? currentUser : null); }
+
+  async function chatApi(action, payload) {
+    var client = getSb();
+    if (!client) throw new Error('Not signed in.');
+    var sessionRes = await client.auth.getSession();
+    var session = sessionRes && sessionRes.data && sessionRes.data.session;
+    if (!session || !session.access_token) throw new Error('Admin session missing. Please sign in again.');
+    var res = await fetch('/api/admin-reply', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + session.access_token },
+      body: JSON.stringify(Object.assign({ action: action }, payload || {}))
+    });
+    var data = await res.json().catch(function () { return {}; });
+    if (!res.ok) throw new Error((data && data.error) || ('Request failed (' + res.status + ')'));
+    return data;
+  }
 
   function safeEsc(s) { return (typeof esc === 'function') ? esc(s) : String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]; }); }
   function safeWhen(d) { return (typeof when === 'function') ? when(d) : new Date(d).toLocaleString(); }
@@ -46,40 +64,41 @@
   async function loadConversations() {
     var client = getSb();
     if (!client) return;
-    var q = client.from('chat_conversations').select('*').order('last_message_at', { ascending: false }).limit(200);
-    var res = await q;
-    if (res.error) { safeToast('Chat load error: ' + res.error.message, true); return; }
-    chatState.conversations = res.data || [];
-
-    // get last message sender for unread hint (lightweight)
-    var ids = chatState.conversations.slice(0, 50).map(function (c) { return c.id; });
-    if (ids.length) {
-      var mRes = await client.from('chat_messages')
-        .select('conversation_id,sender_type,created_at')
-        .in('conversation_id', ids)
-        .order('created_at', { ascending: false })
-        .limit(400);
-      if (!mRes.error && mRes.data) {
-        var lastByConv = {};
-        mRes.data.forEach(function (m) {
-          if (!lastByConv[m.conversation_id]) lastByConv[m.conversation_id] = m.sender_type;
-        });
-        chatState.conversations.forEach(function (c) { c._lastSender = lastByConv[c.id] || null; });
-      }
+    chatState.loading = true;
+    chatState.loadError = '';
+    try {
+      // Use admin-protected API (service-role on server) instead of browser-side Supabase select.
+      // This avoids RLS/column/select mismatches and matches the working admin-chat inbox.
+      var data = await chatApi('list', {});
+      chatState.conversations = (data && data.conversations) || [];
+      chatState.loadError = '';
+      updateBadge();
+    } catch (e) {
+      chatState.loadError = (e && e.message) || 'Could not load conversations.';
+      chatState.conversations = [];
+      safeToast('Chat load error: ' + chatState.loadError, true);
+      // Do not reset badge to 0 on a load failure.
+    } finally {
+      chatState.loading = false;
     }
-    updateBadge();
   }
 
   async function loadMessages(conversationId) {
     var client = getSb();
     if (!client || !conversationId) return;
-    var res = await client.from('chat_messages')
-      .select('*')
-      .eq('conversation_id', conversationId)
-      .order('created_at', { ascending: true })
-      .limit(300);
-    if (res.error) { safeToast('Could not load messages: ' + res.error.message, true); return; }
-    chatState.messages = res.data || [];
+    chatState.messagesError = '';
+    try {
+      var data = await chatApi('messages', { conversationId: conversationId, limit: 300 });
+      chatState.messages = (data && data.messages) || [];
+      if (data && data.conversation) {
+        var idx = chatState.conversations.findIndex(function (c) { return c.id === conversationId; });
+        if (idx >= 0) chatState.conversations[idx] = Object.assign({}, chatState.conversations[idx], data.conversation);
+      }
+    } catch (e) {
+      chatState.messagesError = (e && e.message) || 'Could not load messages.';
+      chatState.messages = [];
+      safeToast('Could not load messages: ' + chatState.messagesError, true);
+    }
   }
 
   function updateBadge() {
@@ -101,6 +120,14 @@
         return (String(c.customer_name || '') + ' ' + String(c.customer_contact || '') + ' ' + String(c.detected_language || '') + ' ' + String(c.id || '')).toLowerCase().indexOf(q) !== -1;
       });
     }
+    list.sort(function (a, b) {
+      var aw = a.status === 'waiting_human' ? 0 : 1;
+      var bw = b.status === 'waiting_human' ? 0 : 1;
+      if (aw !== bw) return aw - bw;
+      var at = new Date(a.last_message_at || a.updated_at || a.created_at || 0).getTime();
+      var bt = new Date(b.last_message_at || b.updated_at || b.created_at || 0).getTime();
+      return bt - at;
+    });
     return list;
   }
 
@@ -137,17 +164,28 @@
   }
 
   function renderConvList(convs) {
+    if (chatState.loadError) {
+      return '<div style="padding:16px;color:#f2b8b8;background:rgba(122,30,43,.18);border:1px solid rgba(122,30,43,.45);margin:12px;border-radius:12px;white-space:pre-wrap">' +
+        '<b style="display:block;margin-bottom:6px;color:#ffd7d7">Could not load conversations</b>' +
+        safeEsc(chatState.loadError) +
+      '</div>';
+    }
     if (!convs.length) return '<div class="empty">No conversations yet.</div>';
     return convs.map(function (c) {
       var active = c.id === chatState.selectedId;
-      var unread = c.status === 'waiting_human';
-      var title = c.customer_name || 'Website visitor';
-      var sub = (c.customer_contact ? c.customer_contact + ' · ' : '') + langLabel(c.detected_language);
+      var waiting = c.status === 'waiting_human';
+      var unread = waiting || (c._lastSender === 'customer' && c.status !== 'resolved');
+      var title = (c.customer_name && String(c.customer_name).trim()) ? c.customer_name : 'Guest';
+      var lang = langLabel(c.detected_language);
+      var whenText = safeWhen(c.last_message_at || c.updated_at || c.created_at);
+      var sub = (c.customer_contact ? c.customer_contact + ' · ' : '') + 'Language: ' + lang;
+      var marker = waiting ? '<span style="display:inline-block;margin-left:8px;padding:2px 8px;border-radius:999px;background:rgba(201,162,77,.18);color:#f0dca8;font-size:10px;font-weight:700;vertical-align:middle">WAITING</span>' : (unread ? '<span style="display:inline-block;margin-left:8px;width:8px;height:8px;border-radius:50%;background:var(--gold);vertical-align:middle" title="New customer message"></span>' : '');
       return '<button data-chat-open="' + safeEsc(c.id) + '" style="display:block;width:100%;text-align:left;padding:14px 16px;border:none;border-bottom:1px solid var(--line);background:' + (active ? 'rgba(201,162,77,.10)' : 'transparent') + ';color:inherit;cursor:pointer">' +
         '<div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start">' +
-          '<div style="min-width:0"><b style="display:block;color:' + (unread ? 'var(--gold)' : 'var(--ivory)') + '">' + safeEsc(title) + '</b>' +
-          '<small style="color:var(--muted);display:block;margin-top:3px">' + safeEsc(sub) + '</small></div>' +
-          '<div style="text-align:right;flex:0 0 auto">' + statusPill(c.status) + '<div style="margin-top:6px"><small style="color:var(--muted)">' + safeAgo(c.last_message_at || c.created_at) + '</small></div></div>' +
+          '<div style="min-width:0"><b style="display:block;color:' + (unread ? 'var(--gold)' : 'var(--ivory)') + '">' + safeEsc(title) + marker + '</b>' +
+          '<small style="color:var(--muted);display:block;margin-top:4px">' + safeEsc(sub) + '</small>' +
+          '<small style="color:var(--muted);display:block;margin-top:4px;opacity:.85">Last: ' + safeEsc(whenText) + '</small></div>' +
+          '<div style="text-align:right;flex:0 0 auto">' + statusPill(c.status) + '<div style="margin-top:6px"><small style="color:var(--muted)">' + safeEsc(safeAgo(c.last_message_at || c.updated_at || c.created_at)) + '</small></div></div>' +
         '</div>' +
       '</button>';
     }).join('');
@@ -156,7 +194,9 @@
   function renderDetail(conv) {
     if (!conv) return '<div class="empty">Select a conversation to view messages and reply.</div>';
     var msgs = chatState.messages || [];
-    var msgHtml = msgs.length ? msgs.map(function (m) {
+    var msgHtml = chatState.messagesError
+      ? '<div style="padding:12px 14px;border-radius:12px;background:rgba(122,30,43,.18);border:1px solid rgba(122,30,43,.45);color:#f2b8b8;white-space:pre-wrap"><b style="display:block;margin-bottom:4px;color:#ffd7d7">Could not load messages</b>' + safeEsc(chatState.messagesError) + '</div>'
+      : (msgs.length ? msgs.map(function (m) {
       var isCustomer = m.sender_type === 'customer';
       var isAdmin = m.sender_type === 'admin';
       var isSystem = m.sender_type === 'system';
@@ -170,7 +210,7 @@
           '<div style="white-space:pre-wrap;word-break:break-word">' + safeEsc(m.message_text) + '</div>' +
         '</div>' +
       '</div>';
-    }).join('') : '<div class="empty">No messages yet.</div>';
+    }).join('') : '<div class="empty">No messages yet.</div>');
 
     return '' +
       '<div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:flex-start;margin-bottom:14px">' +
@@ -228,53 +268,28 @@
   }
 
   async function handleAction(action) {
-    var client = getSb();
-    if (!client || !chatState.selectedId) return;
-    var now = new Date().toISOString();
-    var patch = { updated_at: now };
-    var sysMsg = null;
-    if (action === 'takeover') {
-      patch.status = 'human'; patch.human_takeover = true; patch.ai_enabled = false; patch.last_message_at = now;
-      sysMsg = 'A restaurant team member joined the chat.';
-    } else if (action === 'return_ai') {
-      patch.status = 'ai'; patch.human_takeover = false; patch.ai_enabled = true; patch.last_message_at = now;
-      sysMsg = 'AI assistant is active again.';
-    } else if (action === 'resolve') {
-      patch.status = 'resolved'; patch.human_takeover = false;
-      sysMsg = 'Conversation marked as resolved.';
-    } else { return; }
-
-    var up = await client.from('chat_conversations').update(patch).eq('id', chatState.selectedId);
-    if (up.error) { safeToast(up.error.message, true); return; }
-    if (sysMsg) {
-      await client.from('chat_messages').insert({ conversation_id: chatState.selectedId, sender_type: 'system', message_text: sysMsg, created_at: now });
+    if (!chatState.selectedId) return;
+    var map = { takeover: 'takeover', return_ai: 'return_to_ai', resolve: 'resolve' };
+    var apiAction = map[action];
+    if (!apiAction) return;
+    try {
+      await chatApi(apiAction, { conversationId: chatState.selectedId });
+      await refreshChat(chatState.selectedId);
+      safeToast('Updated');
+    } catch (e) {
+      safeToast((e && e.message) || 'Action failed', true);
     }
-    await refreshChat(chatState.selectedId);
-    safeToast('Updated');
   }
 
   async function sendAdminReply() {
-    var client = getSb();
     var input = $('#chatReplyInput');
-    if (!client || !input || !chatState.selectedId) return;
+    if (!input || !chatState.selectedId) return;
     var text = String(input.value || '').trim();
     if (!text) return;
     var btn = $('#chatSendReply');
     if (btn) { btn.disabled = true; btn.textContent = 'Sending...'; }
-    var now = new Date().toISOString();
     try {
-      // Pause AI and mark human when admin replies
-      var up = await client.from('chat_conversations').update({
-        status: 'human', human_takeover: true, ai_enabled: false, updated_at: now, last_message_at: now
-      }).eq('id', chatState.selectedId);
-      if (up.error) throw up.error;
-      var ins = await client.from('chat_messages').insert({
-        conversation_id: chatState.selectedId,
-        sender_type: 'admin',
-        message_text: text,
-        created_at: now
-      });
-      if (ins.error) throw ins.error;
+      await chatApi('reply', { conversationId: chatState.selectedId, message: text });
       input.value = '';
       await refreshChat(chatState.selectedId);
       scrollMessagesBottom();
@@ -285,7 +300,17 @@
     }
   }
 
+  function portalOwnsChatView() {
+    // Owners portal renders chat as an iframe via rChat() (admin-chat.html).
+    // Don't overwrite that view; this script remains additive.
+    return typeof window.rChat === 'function';
+  }
+
   async function refreshChat(keepId) {
+    if (portalOwnsChatView()) {
+      // Portal already manages chat badge + iframe; avoid clobbering its view.
+      return;
+    }
     var selected = keepId || chatState.selectedId;
     await loadConversations();
     chatState.selectedId = selected;
@@ -317,6 +342,7 @@
   }
 
   function startPolling() {
+    if (portalOwnsChatView()) return;
     if (chatState.pollTimer) return;
     chatState.pollTimer = setInterval(function () {
       if (typeof view !== 'undefined' && view === CHAT_VIEW) refreshChat(chatState.selectedId);
@@ -325,6 +351,12 @@
   }
 
   function install() {
+    // If the owners portal already provides the chat view (iframe to admin-chat.html),
+    // do not override it. This avoids clobbering the working portal chat UI.
+    if (portalOwnsChatView()) {
+      return;
+    }
+
     // Extend existing dashboard globals without editing them.
     try {
       if (typeof VIEWS !== 'undefined' && Array.isArray(VIEWS) && VIEWS.indexOf(CHAT_VIEW) === -1) {
